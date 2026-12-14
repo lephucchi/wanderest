@@ -298,7 +298,15 @@ export function landscapeView(id) {
       #if REGION == 2
         float wave=texture2D(cloud,p.xz*vec2(.065,.43)+vec2(0.,.048*t)).r;
         float beam=max(0.,1.-abs(view.x+.387+wave*.04-.019)*4.);
-        vec3 col=mix(vec3(.19,.20,.37),vec3(.96,.48,.4),wave*.82)+vec3(1.,.64,.25)*pow(beam,3.)*smoothstep(.28,.61,wave)*1.77;
+        // Reflect the same cloud field and drift as the sunset overhead.
+        float h=max(0.,-view.y+(wave-.44)*.095);
+        vec2 uv=view.xz/(.24+h)*.28;
+        vec2 drift=vec2(t*.0025,t*.0007);
+        float f=texture2D(cloud,uv+drift).r*.77+texture2D(cloud,uv*2.4+drift*1.6).r*.23;
+        vec3 sky=mix(vec3(1.,.62,.37),vec3(.24,.23,.51),pow(smoothstep(0.,.85,h),.42));
+        sky=mix(sky,mix(vec3(1.,.68,.46),vec3(.59,.32,.46),smoothstep(.46,.73,f)),smoothstep(.43,.57,f));
+        vec3 col=mix(vec3(.12,.16,.34),sky,.78-.39*h+.14*(wave-.45));
+        col+=vec3(1.,.64,.25)*pow(beam,3.)*smoothstep(.28,.61,wave)*1.77;
       #else
         float haze=texture2D(cloud,p.xz*.036+t*.003).r;
         vec3 col=mix(vec3(.49,.62,.82),vec3(1.,.96,.89),haze);

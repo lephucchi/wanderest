@@ -1,5 +1,7 @@
 # Wanderest · Bàn giao tối ưu trải nghiệm đi cảnh
 
+Bản Mirrorlake nối tiếp PR #6 trên nhánh `feature/mirrorlake`. Xem [cách kiểm tra thuyền, phản chiếu và số đo](mirrorlake.md).
+
 Cập nhật trên nhánh `feature/wind-trails` nối tiếp PR #5. Xem [hai vùng mới, cách kiểm thử và các giới hạn về FPS](wind-trails.md).
 
 **Tiếp nối PR #4** — Đọc [kết quả đo mới ở Thung lũng Hổ Phách](valley-frame-pacing.md) trước khi chọn việc tiếp theo. Các số đo và prompt bên dưới ghi lại mốc cũ. Khi tiếp tục, kiểm tra cả nhánh `feature/valley-frame-pacing` và trạng thái PR của nó trước khi chọn nhánh gốc.

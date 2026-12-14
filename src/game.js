@@ -1,3 +1,5 @@
+import { mirrorlake } from './mirrorlake.js'
+import { lakeId, launch, anchor, row } from './rowing.js'
 import { landscapeView, atlas as skyNoise } from './skies.js'
 import {
   discover as findEcho,
@@ -300,6 +302,8 @@ function boot() {
     if (erasing || saveWarning) return
     if (vista)
       Object.assign(state.trip, {
+        heading: visitor.heading ?? 0,
+        anchored: visitor.anchored ?? false,
         x: visitor.x,
         z: visitor.z,
         yaw: walkLens?.yaw ?? yaw,
@@ -560,6 +564,45 @@ function boot() {
   function lake() {
     if (!dialog.open && !job && !engaged(monster)) chooseRest(false)
   }
+  function moor() {
+    if (!vista?.draw || shooting || dialog.open) return
+    anchor(visitor)
+    $('moor').textContent = visitor.anchored ? 'Nhổ neo' : 'Thả neo'
+    toast(visitor.anchored ? 'Đã neo thuyền' : 'Đang thả trôi')
+    persist()
+  }
+  $('moor').onclick = moor
+  $('boatCam').onclick = () => {
+    if (vista?.draw) switchBoatCam()
+  }
+  let deckView = false,
+    watching = false,
+    watchStart = 0
+  function prepareRower() {
+    if (!vista?.draw || !renderer.extensions.has('KHR_parallel_shader_compile'))
+      return
+    const currentLake = vista
+    window.requestIdleCallback?.(() => {
+      if (vista === currentLake && !deckView && !watching && !shooting)
+        renderer.compileAsync(hero.root, cam, currentLake.scene)
+    })
+  }
+  function watchSunset(active) {
+    watching = active
+    release()
+    if (active) {
+      if (locked()) document.exitPointerLock()
+      watchStart = skyTime
+      if (!visitor.anchored) visitor.turn = 0
+      $('ui').classList.remove('quietWalk')
+    }
+    $('ui').hidden = active
+  }
+  $('sunsetView').onclick = () => watchSunset(true)
+  function switchBoatCam() {
+    deckView = !deckView
+    $('boatCam').textContent = deckView ? 'Trên thuyền' : 'Toàn cảnh'
+  }
   function travel(id, initial = false) {
     if (!initial) {
       if (!vista) villagePitch = pitch
@@ -567,15 +610,16 @@ function boot() {
     }
     release()
     guideYaw = null
+    hero.setDistant(false)
     const departing = vista
     if (vista) {
       scene.add(hero.root, hero.shadow)
       vista = null
     }
     if (id) {
-      visitor = visitPoint(id, state.trip)
-      vista = landscapeView(id)
-      vista.mark(trailMask(id, state.echoes))
+      visitor = id === lakeId ? launch(state.trip) : visitPoint(id, state.trip)
+      vista = id === lakeId ? mirrorlake(skyNoise()) : landscapeView(id)
+      vista.mark?.(trailMask(id, state.echoes))
       yaw = visitor.yaw
       pitch = visitor.pitch
     } else {
@@ -590,6 +634,7 @@ function boot() {
       departing.dispose()
     }
     if (vista) vista.scene.add(hero.root, hero.shadow)
+    prepareRower()
     if (id) state.stroll = true
     $('ui').classList.remove('quietWalk')
     walkY = undefined
@@ -597,6 +642,10 @@ function boot() {
     tracking = pending = null
     $('ui').classList.toggle('away', !!vista)
     $('destination').textContent = places[id]
+    $('ui').classList.toggle('afloat', id === lakeId)
+    $('moor').textContent = visitor?.anchored ? 'Nhổ neo' : 'Thả neo'
+    deckView = false
+    $('boatCam').textContent = 'Toàn cảnh'
     $('toast').style.opacity = 0
     notice = 0
     fov = 71
@@ -605,6 +654,12 @@ function boot() {
     resize()
     update()
     if (!initial) persist()
+    if (id === lakeId)
+      toast(
+        visitor.anchored
+          ? 'Thuyền đang neo'
+          : 'Buông chèo để thả trôi · K chụp ảnh',
+      )
     if (trails[id] && trailMask(id, state.echoes) !== 7)
       toast(
         enabled
@@ -624,9 +679,9 @@ function boot() {
     })
     modal(
       'Bạn muốn đi đâu?',
-      'Chọn bất kỳ nơi nào. Kéo để nhìn quanh, dùng WASD hoặc cần di chuyển để tìm góc chụp.',
+      'Kéo để nhìn quanh. Dùng WASD hoặc cần cảm ứng để đi bộ hay chèo thuyền.',
       [
-        ...[1, 2, 3, 0, 4, 5].map((id) => [
+        ...[lakeId, 1, 2, 3, 0, 4, 5].map((id) => [
           places[id] +
             (trails[id]
               ? '  ·  ' +
@@ -906,6 +961,7 @@ function boot() {
           hero.dispose()
           hero = person(scene, false, draft)
           if (vista) vista.scene.add(hero.root, hero.shadow)
+          prepareRower()
           shadowQuality()
           persist()
           toast('Đã đổi ngoại hình')
@@ -1405,6 +1461,11 @@ function boot() {
   }
   window.addEventListener('keydown', (e) => {
     if (dialog.open || e.ctrlKey || e.metaKey || e.altKey) return
+    if (watching) {
+      if (e.repeat) return
+      watchSunset(false)
+      if (e.code === 'Escape' || e.code === 'KeyG') return
+    }
     if (e.code === 'KeyK' && !e.repeat) return photo(!shooting)
     if (shooting) {
       if (e.code === 'Escape') photo(false)
@@ -1424,6 +1485,11 @@ function boot() {
     }
     if (vista) {
       if (e.code === 'Space') e.preventDefault()
+      if (vista.draw && !e.repeat) {
+        if (e.code === 'KeyG') return watchSunset(true)
+        if (e.code === 'Space') return moor()
+        if (e.code === 'KeyI') return switchBoatCam()
+      }
       if (!e.repeat) {
         if (e.code === 'KeyM') return destinations()
         if (e.code === 'KeyL') return lake()
@@ -1432,7 +1498,7 @@ function boot() {
         if (e.code === 'Escape') return settings()
         if (e.code === 'KeyR') {
           yaw = 0
-          pitch = -0.09
+          pitch = vista.draw ? 0.11 : -0.09
           fov = 71
           resize()
         }
@@ -1542,7 +1608,7 @@ function boot() {
     if (locked()) guideYaw = null
   })
   function orbit(x, y) {
-    if (focus.target && !shooting) return
+    if (watching || (focus.target && !shooting)) return
     guideYaw = null
     const speed = lookScale(fov)
     yaw -= x * speed
@@ -1563,6 +1629,7 @@ function boot() {
     if (locked()) orbit(e.movementX, e.movementY)
   })
   canvas.onpointerdown = (e) => {
+    if (watching) return watchSunset(false)
     if (locked() || e.button !== 0 || drag) return
     canvas.setPointerCapture(e.pointerId)
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
@@ -1967,6 +2034,26 @@ function boot() {
   }
   function drawView(dt) {
     const v = visitor
+    if (vista.draw) {
+      const third = shooting ? portrait : deckView || watching
+      const t = skyTime - watchStart
+      hero.setDistant(!shooting && third && mode !== 2)
+      vista.draw(
+        renderer,
+        cam,
+        hero,
+        v,
+        skyTime,
+        dt,
+        watching ? 0.06 + 0.095 * Math.sin(t * 0.093) : yaw,
+        watching ? -0.045 + 0.023 * Math.sin(t * 0.17) : pitch,
+        shooting,
+        third,
+        mode === 1 || (mode === 0 && dpr < 0.84),
+        watching,
+      )
+      return
+    }
     hero.root.visible = hero.shadow.visible = portrait
     walkY =
       reducedMotion.matches || shooting
@@ -2014,9 +2101,24 @@ function boot() {
     if (vista) {
       if (!reducedMotion.matches) skyTime += dt
       if (!shooting) {
-        const { dx, dz } = direction()
         const id = state.trip.place
-        moveVisitor(visitor, id, dx, dz, dt)
+        if (id === lakeId) {
+          const axis = (a, b) => +(keys.has(a) || keys.has(b))
+          const forward =
+            axis('KeyW', 'ArrowUp') - axis('KeyS', 'ArrowDown') - stick.z
+          const turn =
+            axis('KeyD', 'ArrowRight') - axis('KeyA', 'ArrowLeft') + stick.x
+          yaw += row(
+            visitor,
+            watching ? 0 : forward,
+            watching ? 0 : turn,
+            dt,
+            reducedMotion.matches,
+          )
+        } else {
+          const { dx, dz } = direction()
+          moveVisitor(visitor, id, dx, dz, dt)
+        }
         const echo = findEcho(id, visitor.x, visitor.z, state.echoes)
         if (echo) {
           state.echoes = echo.found

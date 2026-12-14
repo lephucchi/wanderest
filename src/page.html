@@ -185,6 +185,14 @@ dialog.rest{transition:opacity .4s}
 #roam #photo:hover,#finder #shutter:hover{background:#ffda88;color:#20180d}
 #roam #photo,#finder #shutter{text-shadow:none}
 @media(max-width:630px){#finder nav{bottom:max(16px,env(safe-area-inset-bottom))}}
+#boatControls{display:none}
+#ui.afloat #left{display:none}
+#ui.afloat #boatControls{position:absolute;display:flex;align-items:center;gap:8px;bottom:6%;left:50%;transform:translateX(-50%);width:max-content}
+#boatControls button,#boatControls span{border-radius:28px;background:#171a2ccf;color:#ffe5b3;border:1px solid #ffdbab66;padding:10px 16px;font-size:14px}
+#boatControls button{pointer-events:auto}
+#boatControls span{border:none;color:#fff5df}
+@media(pointer:coarse),(max-width:900px){#boatControls span{display:none}#ui.afloat #boatControls{right:12px;left:auto;transform:none;bottom:28px}#boatControls button{padding:11px;font-size:13px}}
+@media(max-width:510px){#ui.afloat #boatControls{flex-direction:column;align-items:end}}
 </style></head>
 <body>
 <canvas id="game"></canvas><div id="veil"></div>
@@ -203,6 +211,7 @@ dialog.rest{transition:opacity .4s}
 <button id="settings" aria-label="Tùy chỉnh" title="Tùy chỉnh (Esc)"><svg viewBox="0 0 24 24"><path d="M4 6H9M13 6H20M4 12H14M18 12H20M4 18H6M10 18H20"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button></div>
 <div id="quest"><h3>Mùa bí vàng</h3><div id="objective"></div><div id="ledger"></div><div id="storage"></div><button id="hunt">Săn quái · Qua cầu phía đông</button></div>
 <div id="tag"><span id="label"></span><svg viewBox="0 0 40 44"><path d="M20 2 37 19 20 37 3 19Z"/><path d="M20 11V20M20 25V26" stroke-width="3"/></svg></div>
+<div id="boatControls"><span>W/S chèo · A/D lái · Space neo · I đổi góc</span><button id="sunsetView" title="Ngắm chiều · Chạm để trở lại">Ngắm chiều <kbd>G</kbd></button><button id="moor">Thả neo</button><button id="boatCam">Toàn cảnh</button></div>
 <div id="toast"></div>
 <div id="left" class="help"><span class="look" id="look">Nhấp để nhìn</span><span><kbd>W A S D</kbd> Đi</span><span><kbd>Shift</kbd> Chạy</span><span><kbd>F</kbd> <span id="mouseHint">Khóa chuột</span></span><span class="walkHelp"><kbd>U</kbd> Ẩn / hiện</span></div>
 <div id="stick"><div id="knob"></div></div>

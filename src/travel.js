@@ -7,6 +7,7 @@ export const places = [
   'Đèo Cực Quang',
   'Đồng Hoa Gió',
   'Rừng Đom Đóm',
+  'Mirrorlake',
 ]
 
 // Names, positions and tones form a tiny melody unique to each walk.

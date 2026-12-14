@@ -37,7 +37,15 @@ export function fresh() {
     quality: 0,
     echoes: 0,
     stroll: true,
-    trip: { place: 1, x: 0, z: 3, yaw: 0, pitch: -0.09 },
+    trip: {
+      heading: 0,
+      anchored: false,
+      place: 1,
+      x: 0,
+      z: 3,
+      yaw: 0,
+      pitch: -0.09,
+    },
   }
 }
 export function readSave(raw) {

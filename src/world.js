@@ -492,12 +492,18 @@ export function world(scene, renderer) {
   barrel(-3.31, 0.39)
   barrel(-3.95, 0.21)
   barrel(3.02, -5.82)
+  const squash = new Batch(scene),
+    smallSquash = new Batch(scene)
   for (let j = 0; j < 7; j++) {
     const x = -3.4 + rand() * 0.95,
       z = 1.6 + j * 0.31
-    pumpkin(details, x, ground(x, z) + 0.22, z, range(0.17, 0.34))
+    const size = range(0.17, 0.34)
+    pumpkin(squash, x, ground(x, z) + 0.22, z, size)
+    pumpkin(smallSquash, x, ground(x, z) + 0.22, z, size, true)
     trunk(x, z, 0.21, 0.46)
   }
+  const fruit = squash.finish(),
+    simpleFruit = smallSquash.finish()
   const [x, z] = field
   details.box(0x633b29, x, 0.055, z, 3.04, 0.21, 2.6)
   for (let i = 0; i < 6; i++)
@@ -515,8 +521,9 @@ export function world(scene, renderer) {
       0,
       mud,
     )
+  const clods = new Batch(scene)
   for (let i = 0; i < 170; i++)
-    details.ball(
+    clods.ball(
       pick([0xba7950, 0x633821, 0x49261b]),
       x + range(-1.43, 1.43),
       0.241,
@@ -649,6 +656,7 @@ export function world(scene, renderer) {
     main.stump(x, ground(x, z) - 0.014, z, s, a)
     trunk(x, z, s * 0.235, s * 0.39)
   }
+  const specks = clods.finish(false)
   const buildings = main.finish()
   const props = details.finish()
   const stones = gravel.finish(false)
@@ -665,7 +673,9 @@ export function world(scene, renderer) {
   scene.userData.windowDetail = (camera, full) => {
     for (const { x, z, fine, coarse } of windows) {
       const radius =
-        ((fine.visible ? 6 : 5) * camera.zoom) /
+        ((fine.visible ? 6 : 5) *
+          (simpleFruit.visible ? 0.59 : 1) *
+          camera.zoom) /
         Math.tan((camera.fov * Math.PI) / 360)
       fine.visible =
         full ||
@@ -675,7 +685,13 @@ export function world(scene, renderer) {
     }
   }
   // Swap index buffers only on a quality change. Keep all vertices and UVs.
-  const levels = []
+  const levels = [
+    (low) => {
+      fruit.visible = !low
+      simpleFruit.visible = low
+      specks.visible = !low
+    },
+  ]
   const detailedSoil = land.material
   const walkingSoil = landMaterial()
   walkingSoil.normalMap = null
@@ -787,6 +803,7 @@ export function world(scene, renderer) {
   const wind = { value: 0 }
   for (const part of grass.children) {
     if (part.material.userData.card) continue
+    part.renderOrder = 1
     part.material = part.material.clone()
     part.material.onBeforeCompile = (shader) => {
       shader.uniforms.windTime = wind
@@ -797,6 +814,18 @@ export function world(scene, renderer) {
           '#include <begin_vertex>\ntransformed.x += 0.046 * max(0.,position.y) * sin(2.0*windTime+1.26*position.z+position.x);',
         )
     }
+    // Blade brightness already varies from base to tip in the vertex colors.
+    // Keep the same wind but skip per-pixel lighting on the smallest tier.
+    const detailed = part.material
+    const fieldColor = new T.MeshBasicMaterial({
+      vertexColors: true,
+      side: detailed.side,
+      color: new T.Color(0.89, 0.78, 0.66),
+    })
+    fieldColor.onBeforeCompile = detailed.onBeforeCompile
+    levels.push(
+      (low, compact) => (part.material = compact ? fieldColor : detailed),
+    )
   }
   return (t, growth, angle, f, flash) => {
     gear.visible = f.quest === 0
@@ -877,8 +906,8 @@ function vine(b, a, low) {
   b.add(g, color, ox, h, oz, 1, 1, 1, 0, 0, 0, chalk)
   g.dispose()
 }
-function pumpkin(b, x, y, z, r) {
-  const g = new T.SphereGeometry(1, 48, 16),
+function pumpkin(b, x, y, z, r, simple = false) {
+  const g = new T.SphereGeometry(1, simple ? 20 : 48, simple ? 8 : 16),
     pos = g.attributes.position
   for (let i = 0; i < pos.count; i++) {
     const X = pos.getX(i),
