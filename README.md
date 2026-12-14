@@ -17,11 +17,31 @@ Nhấp vào cảnh để điều khiển chuột, dùng **WASD** để di chuy�
 Nhấn **G** ngay từ đầu hoặc chọn cuộc săn trên bản đồ **M**. Đi theo dấu vàng qua cầu. Bạn không cần hoàn thành vụ bí trước. Dùng **Q** hoặc chuột trái khi đã khóa chuột để tấn công trong tầm gần. Khi thấy thanh báo đỏ, chạy khỏi vòng, nhảy đúng lúc hoặc nhìn về phía quái và giữ chuột phải để đỡ.
 
 1. **Nanh Sương** đuổi theo người chơi và đánh vào vị trí đã báo trước. Phản công lúc nó cúi xuống gây sát thương gấp đôi. Thưởng 6 xu và 2 đá.
-2. **Chúa Rễ** ở phía nam bờ đông. Né hoặc đỡ thành công để mở giáp trong 1,32 giây. Thưởng 14 xu và 4 đá.
+2. **Chúa Rễ** ở phía nam bờ đông. Né hoặc đỡ thành công để mở giáp trong 1,32 giây. Đến nửa máu, Chúa Rễ khép giáp, đánh rộng hơn và rút ngắn thời gian báo đòn từ 1,06 xuống 0,74 giây. Thưởng 14 xu và 4 đá.
 
 Kiệt sức sẽ đưa bạn về vườn, giữ nguyên vật phẩm. Cuộc săn đã hoàn tất sẽ mở lại vào vụ tiếp theo. Game lưu các trận đã thắng, khi tải lại giữa trận thì cả hai bên hồi đầy máu.
 
 ![Chúa Rễ ở bờ đông](./chua-re.png)
+
+### Chiến đấu và dấu tích bờ đông
+
+**J** mở sổ nhiệm vụ bờ đông. Từ bản đồ **M** cũng có thể mở mục này. Chọn một trong bốn cuộc săn tự do hoặc trở về tuyến chính khi đã rời giao tranh. Mỗi lần chỉ có một đối thủ. Chọn cuộc săn chỉ đánh dấu đích. Tự đi bằng WASD.
+
+| Thao tác | Hiệu quả |
+|---|---|
+| Q hoặc chuột trái | Đánh nhẹ, tốn 13 thể lực. Đòn trúng khi tay vung tới, hãy giữ mục tiêu trong tầm nhìn. |
+| T | Đánh mạnh, tốn 29 thể lực, hồi sau 1,45 giây. Nối Q → Q → T để tăng sát thương cơ bản từ 2 lên 4. |
+| X | Né theo hướng di chuyển, đứng yên sẽ né lùi. Tốn 24 thể lực, hồi sau 1,1 giây. |
+| Chuột phải | Nhìn về phía quái để đỡ. Đỡ thường tốn 19 thể lực. Bắt đầu đỡ trong 0,18 giây cuối để làm choáng rồi bấm Q phản công. |
+| V | Ăn một súp để hồi tối đa 42 HP. J cho phép nấu súp sau khi thu hoạch và luôn chừa một quả để giao dịch. |
+
+**Bướm Tro** lùi khi bị ép sát. **Cua Chuông** có vỏ cứng, dùng T hoặc đỡ để mở vỏ. **Gai Xoáy** áp sát theo đường vòng. **Đèn Lạc** bám theo bước chân cho đến 0,42 giây cuối. Mỗi cuộc săn tự chọn thưởng 6 xu, 2 đá và 1 mảnh linh một lần mỗi vụ. Trong J có thể ghép một mảnh linh thành 3 đá để xây nhà. Hạ quái hoặc đỡ hoàn hảo tăng kinh nghiệm đấu sĩ, mỗi 2 điểm tăng 1 thể lực hồi mỗi giây khi không đỡ, tối đa 6.
+
+Muốn đi tìm kho báu, hãy qua cầu rồi tìm ngọn đèn xanh cạnh rừng thông phía bắc. Dùng **E** để xem dấu chân và đọc bia ở phế tích. Quan sát các viên ngọc trước khi vào hang. Còn một bí mật gần đền phía nam. Rương chỉ trao thưởng một lần trong bản lưu.
+
+Các mô hình mới dựng bằng mã, dùng lại đá Poly Haven đã ghi nguồn bên dưới. Âm thanh tổng hợp bằng Web Audio. Tùy chọn giảm chuyển động của hệ điều hành sẽ tắt rung và nghiêng camera khi né.
+
+[Xem ảnh, kiểm thử và số liệu hiệu năng](docs/combat-adventure.md)
 
 ## Chơi một vụ bí
 
