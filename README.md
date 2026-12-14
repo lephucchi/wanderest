@@ -10,6 +10,8 @@ Tải `index.html` bằng nút **Download raw file** trên GitHub rồi mở b�
 
 [Số đo và ảnh so sánh tại Thung lũng Hổ Phách](docs/valley-frame-pacing.md)
 
+[Chơi Wanderest trên web](https://wanderest.vercel.app/) · [Ghi chú bản Đảo Chuông](docs/mirrorlake-tempest.md)
+
 ## Mirrorlake · Chèo giữa trời chiều
 
 ![Ngắm chiều trên Mirrorlake](docs/mirrorlake-boat.jpg)
@@ -26,6 +28,19 @@ Nhấn **O → Mirrorlake**. Bạn bắt đầu trên thuyền, hướng về m�
 | Chụp cảnh hồ | K để tạm dừng thuyền và ẩn thuyền. Chọn Thêm người để chụp cả nhân vật và thuyền. Space trong máy ảnh lưu JPEG |
 
 Xoay góc nhìn bằng chuột hoặc kéo trên màn hình. Bấm R để nhìn lại hướng hoàng hôn. Tải lại trang khi còn trên hồ sẽ giữ vị trí, hướng thuyền, góc nhìn và trạng thái neo. Khi bạn chọn cảnh khác, trò chơi lưu địa điểm mới nhất. Xem [số đo và giới hạn](docs/mirrorlake.md).
+
+### Đảo Chuông và phép thuật
+
+Trên hồ, nhấn **E** để quay mũi thuyền về phía cầu gỗ. Chèo thẳng bằng **W**. Khi nút **Cập bến** sáng, nhấn **E** lần nữa để bước xuống. Đi bộ lên đỉnh đồi tìm vòng đá. Khi muốn quay lại, nhấn **E** để nhìn về cầu, đi tới đầu cầu và nhấn **E** khi nút **Lên thuyền** sáng. Có thể dùng nút trên màn hình và cần cảm ứng thay bàn phím.
+
+- **T** đổi hoàng hôn và bình minh phủ sương. **V** bật hoặc tắt mưa. Nhấn biểu tượng loa để nghe gió, nước, tiếng chim, mưa và tiếng mái chèo.
+- Nhấn **1–4** để tung Hỏa, Băng, Lôi hoặc Phong vào giữa khung hình. Nhấn **Q** để dùng lại. Khi con trỏ tự do, nhấp hoặc chạm vào cảnh để chọn điểm tác động. Giữ và kéo để nhìn. Phím **F** khóa hoặc thả chuột.
+- Thử **Băng → Lôi** trên cùng mặt nước, hoặc tung phép giữa vòng đá khi bật âm thanh. Cây, đá và tinh thể trở lại sau khoảng sáu giây. Cầu và thuyền không bị phá.
+- Tải lại trang khi trên đảo để tiếp tục tại chỗ. Thời điểm và mưa được lưu. Hiệu ứng phép là tạm thời.
+
+[Ảnh và kiểm thử Đảo Chuông](docs/mirrorlake-tempest.md)
+
+![Bình minh trên hồ](docs/island-dawn.jpg)
 
 ## Hai lối đi theo tiếng gió
 

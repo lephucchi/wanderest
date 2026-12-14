@@ -1,36 +1,31 @@
-# Wanderest · Bàn giao tối ưu trải nghiệm đi cảnh
+# Wanderest · Bàn giao ngày 14/12/2026
 
-Bản Mirrorlake nối tiếp PR #6 trên nhánh `feature/mirrorlake`. Xem [cách kiểm tra thuyền, phản chiếu và số đo](mirrorlake.md).
+[Chơi trên production](https://wanderest.vercel.app/) · [Cách chơi](../README.md) · [Quy ước](../AGENTS.md) · [Prompt cho phiên mới](#prompt)
 
-Cập nhật trên nhánh `feature/wind-trails` nối tiếp PR #5. Xem [hai vùng mới, cách kiểm thử và các giới hạn về FPS](wind-trails.md).
+## Điểm bắt đầu
 
-**Tiếp nối PR #4** — Đọc [kết quả đo mới ở Thung lũng Hổ Phách](valley-frame-pacing.md) trước khi chọn việc tiếp theo. Các số đo và prompt bên dưới ghi lại mốc cũ. Khi tiếp tục, kiểm tra cả nhánh `feature/valley-frame-pacing` và trạng thái PR của nó trước khi chọn nhánh gốc.
+Mốc game [395422e](https://github.com/lephucchi/wanderest/commit/395422e2877114bf58f9442111bf1c850db84f4a) gồm các thay đổi #4–#8. Sau phát hành, tạo nhánh từ main mới nhất. Kiểm tra git status, git fetch origin và gh pr list trước khi sửa. Giữ nguyên thay đổi của người khác.
 
-Mốc mã nguồn là [88d1b68](https://github.com/lephucchi/wanderest/commit/88d1b684b152596a9118747ae7c12a366a45e5ee) trong [PR #4](https://github.com/lephucchi/wanderest/pull/4). Kiểm tra trạng thái PR trước khi chọn nhánh. [Prompt dùng cho phiên Codex mới](#prompt).
+| Phạm vi | Nơi đọc |
+|---|---|
+| Đảo Chuông, mưa, âm thanh, phép và số đo mới nhất | [Mirrorlake mở rộng](mirrorlake-tempest.md) |
+| Chèo, thả trôi, phản chiếu, chụp ảnh | [Mirrorlake](mirrorlake.md) |
+| Đồng Hoa Gió, Rừng Đom Đóm và ánh sáng | [Hai đường mòn](wind-trails.md) |
+| Thung lũng, cây cối, xoay camera | [Đo thời gian khung hình](valley-frame-pacing.md) |
 
-## Mục tiêu của người chơi
+## Việc tiếp theo
 
-Người chơi có thể vào thẳng một cảnh, đi chậm, ngước nhìn mây trời, dừng ở bất cứ chỗ nào đứng được và chụp ảnh. Ưu tiên nhịp chuyển động đều khi xoay máy hoặc đổi hướng, đường chân trời đẹp và giao diện dễ ẩn. Giữ mọi cảnh mở sẵn. Nhiệm vụ, chiến đấu, xây dựng và làm vườn đều tùy chọn. Tránh thêm chỉ dẫn bắt buộc, điểm danh, thời gian chờ hay điều kiện mở máy ảnh.
+1. Tái hiện khung chậm gần 100 ms khi tung phép. Đo riêng lần đầu và khi lặp lại, ghi trace CPU, biên dịch shader và cấp phát trước khi kết luận nguyên nhân. Đọc src/lake-effects.js, src/lake-audio.js và vòng lặp trong src/game.js.
+2. Đo trên điện thoại yếu thật ở cả hai hướng màn hình. Mục tiêu 30 FPS tương ứng 33,3 ms mỗi khung. SwiftShader chỉ là phép đo bổ sung. Thử tai nghe và loa thật với mưa, chèo, chuông, tắt tiếng và đổi tab.
+3. Thử phiên dài đổi hồ ↔ Đỉnh Biển Mây. Theo dõi bộ nhớ JS, nguồn âm và renderer.info. Ba vòng hiện tại ổn định nhưng chưa đủ kết luận về rò rỉ.
+4. Sau khi đo, có thể thử phép tạo cảnh như cầu băng hoặc hoa nở. Giữ mọi cảnh mở và cho phép tự do chụp ảnh.
 
-## Việc cần làm trước
+## Kiểm tra bản phát hành
 
-**Giảm khựng khi đi qua Thung lũng Hổ Phách.** Ở đoạn đi bộ, FPS trung bình tăng nhưng p95 vẫn khoảng 117 ms. Nghĩa là khoảng 5% khung hình còn mất từ 117 ms trở lên. Chưa xác định được nguyên nhân chính. Hãy đo trước khi chọn cách sửa.
-
-| Đoạn thử | FPS | p95 (ms) | Tam giác trung bình | Lượt vẽ trung bình |
-|---|---:|---:|---:|---:|
-| Đứng ở vườn | 12,0 → 13,7 | 150 → 150 | 238.595 → 213.017 | 96 → 96 |
-| Giữ W | 12,3 → 14,9 | 117 → 117 | 200.811 → 136.002 | 67 → 64 |
-| Ngước lên trời | 17,0 → 26,3 | 83 → 67 | 169.935 → 70.744 | 41 → 40 |
-
-Số liệu trên so sánh `0dc3430` → `88d1b68` trên Chromium dùng SwiftShader, cửa sổ 960×540, Tự động, bộ đệm vẽ cuối mỗi đoạn 480×270. Đây là mẫu ngắn dùng kết xuất phần mềm. Vị trí cuối đoạn W chênh khoảng 0,47 m. Cần đo lại bản gốc ngay trên máy dùng để sửa. Chưa có số đo GPU thật hoặc điện thoại thật.
-
-| Vùng trời ở 88d1b68 | FPS xấp xỉ | Tam giác cuối mẫu | Lượt vẽ cuối mẫu | Chiều rộng bộ đệm cuối mẫu |
-|---|---:|---:|---:|---:|
-| Đỉnh Biển Mây | 60 | 27.440 | 12 | 629 px |
-| Mũi Đèn Đỏ | 59 | 14.237 | 8 | 883 px |
-| Đèo Cực Quang | 60 | 12.125 | 8 | 883 px |
-
-Ở Đỉnh Biển Mây, gộp lưới khinh khí cầu đã giảm từ 30 xuống 12 lượt vẽ. Tuyết ở Đèo Cực Quang đã chuyển sang shader. Độ phân giải tự động thay đổi theo tải nên luôn ghi cả kích thước bộ đệm.
+- Mở O → Mirrorlake, bật loa, T chuyển bình minh, V bật mưa, E hướng về bến, W chèo, E lên đảo. Tải lại và kiểm tra vị trí, thời tiết, sau đó trở lại thuyền. Giữ khóa lưu nha-cuoi-suoi:v1. Chỉ thử dữ liệu cũ trong hồ sơ riêng.
+- Thử 2 rồi 3 cùng vị trí, chờ cảnh phục hồi. Thử K chụp ảnh có và không có nhân vật, U ẩn giao diện. Kiểm tra bản web và tệp index.html ngoại tuyến. Thử lại thung lũng và các đường mòn.
+- Chạy npm test, npm run build và git diff --check. Mốc hiện tại có 73 bài kiểm thử. Khi sửa game, commit index.html cùng mã nguồn.
+- [Workflow](../.github/workflows/wanderest.yml) chạy Preview khi push feature/**. PR vào main chạy verify. Push main triển khai production và so sánh HTML công khai với artifact. Xem gh run list --branch main và đối chiếu headSha với git rev-parse origin/main. Nếu sai, kiểm tra bước thất bại trước khi thử lại. Không đưa log chứa thông tin xác thực lên repo.
 
 ## Đo lại trên cùng máy
 
@@ -41,40 +36,9 @@ Số liệu trên so sánh `0dc3430` → `88d1b68` trên Chromium dùng SwiftSha
 5. Dùng Performance trong DevTools hoặc Playwright để ghi khoảng cách giữa hai lần gọi requestAnimationFrame liên tiếp. Tính FPS bằng 1.000 chia thời gian trung bình mỗi khung tính bằng ms. Sắp xếp các khoảng theo thứ tự tăng dần để lấy phân vị 95. Ghi cả số khung vượt 50 ms, lượt vẽ, tam giác và kích thước bộ đệm. Đọc renderer.info.render sau khi vẽ xong và trước lần reset kế tiếp. Loại thời gian mở menu, chụp màn hình và tab bị ẩn khỏi mẫu đi bộ.
 6. Nếu Tự động đổi độ phân giải khác nhau giữa hai bản, đo thêm một lượt ở Tiết kiệm với cùng kích thước bộ đệm. So sánh ảnh cạnh nhau để phát hiện mất chi tiết, bóng nhấp nháy hoặc vật thể biến mất ở rìa.
 
-## Nơi đọc mã và giả thuyết cần kiểm tra
-
-| Tệp | Điều đã có | Thử nghiệm tiếp theo |
-|---|---|---|
-| [game.js](../src/game.js), [scenery.js](../src/scenery.js) | frame, draw, drawView, resize và budget điều phối mô phỏng, hiển thị và tỉ lệ vẽ | Đo riêng step, cập nhật cảnh, đưa lệnh vẽ và lần đổi kích thước. Thời gian gọi renderer.render trên CPU không đại diện đầy đủ cho GPU. |
-| [visibility.js](../src/visibility.js), [world.js](../src/world.js) | Gom tam giác tĩnh theo ô, chỉ cập nhật chỉ mục khi tập ô nhìn thấy thay đổi. Mỗi mức chi tiết có bộ nhớ đệm riêng. | Ghi thời gian chia ô lần đầu, số lần sao chép và lượng dữ liệu tải lên khi xoay. Kiểm tra đổi mức chi tiết và tam giác cắt ranh giới ô. |
-| [river.js](../src/river.js), [grove.js](../src/grove.js), [actors.js](../src/actors.js) | Chi tiết cao giữ phản chiếu và bóng mềm. Tự động và Tiết kiệm dùng bóng sắc hơn. An được lọc theo góc nhìn khi phù hợp. | Đo riêng chi phí cây lá che nhau, bóng và hoạt ảnh. Tắt thử từng phần trong bản đo cục bộ rồi khôi phục. Giữ vật thể ngoài camera khi dựng bóng hoặc phản chiếu. |
-| [skies.js](../src/skies.js), [travel.js](../src/travel.js) | Địa điểm 1–3 có tọa độ riêng. Địa điểm 0 là làng. | Theo dõi bộ nhớ và số tài nguyên sau nhiều lần đổi cảnh. Giữ mây, tuyết và khinh khí cầu chuyển động đều. |
-| [game.js](../src/game.js), [page.html](../src/page.html) | photo, updateLens, updateFraming và snap điều khiển chụp ảnh | Nếu thao tác lưu gây khựng, đo riêng lần đổi độ phân giải, vẽ lại và mã hóa JPEG. Kiểm tra ảnh tải xuống trước và sau khi sửa. |
-
-Mỗi giả thuyết cần một phép đo riêng. Ưu tiên thay đổi làm giảm p95 và số khung chậm khi đi bộ mà vẫn giữ bố cục, chất lượng ảnh và độ mượt của vùng trời. Nếu kết quả dao động nhiều, báo khoảng đo và phần chưa kết luận được.
-
-## Kiểm tra trước khi bàn giao
-
-- Dùng WASD và cần cảm ứng. Thử đi, dừng, xoay sát tường, nhìn lên, đổi cảnh bằng O và tải lại. Kiểm tra bản lưu cũ, vị trí làng và vị trí vùng trời.
-- Thử cửa sổ 960×540 và 390×844. Nhấn K, thu phóng, bật Lưới ⅓, thêm hoặc ẩn người, chuyển trái, phải, giữa. U ẩn giao diện. Space lưu JPEG sạch. Esc trở lại đúng góc chơi. Thử thêm L để xác nhận cảnh hồ vẫn hoạt động.
-- Thử cả ba chế độ hình ảnh. Soi cạnh màn hình, cây lay động, mặt nước và bóng. Đính kèm ảnh khi đổi giao diện. [Ảnh mẫu căn bố cục](photo-grid.jpg).
-- Bổ sung kiểm thử phù hợp. Chạy `npm test`, `npm run build`, `cmp index.html dist/index.html` và `git diff --check`. Mốc này có 57 kiểm thử. Nếu sửa bản chơi, đưa `index.html` đã dựng vào commit cùng mã nguồn. Giữ khả năng mở riêng tệp này ngoại tuyến.
-- Xem [workflow](../.github/workflows/wanderest.yml). Push nhánh feature để chạy CI và Preview. PR nhắm main chạy kiểm thử. Khi PR #4 còn mở, PR kế tiếp nhắm nhánh của #4 có thể chỉ có lượt chạy do push. Kiểm tra đúng SHA. Giữ kín thông tin xác thực và giá trị cấu hình triển khai.
 
 ## Prompt
 
-Sao chép nguyên khối dưới đây cho Codex tiếp theo.
-
 ```text
-Bạn phụ trách tối ưu Wanderest, game đi cảnh 3D chạy trên trình duyệt.
-Repo https://github.com/lephucchi/wanderest
-Hãy chơi thử, đo, sửa mã, kiểm thử và mở PR để tôi thử Preview.
-
-Đọc AGENTS.md, README.md và docs/performance-handoff.md. Nếu main chưa có tài liệu, đọc tại nhánh feature/scenic-performance của PR #4. Kiểm tra git status, fetch origin, xem PR #4 và các thay đổi đang làm dở. Không ghi đè công việc người khác. Nếu #4 đã merge, tạo feature/valley-frame-pacing từ main mới nhất. Nếu #4 còn mở, tạo nhánh mới từ đầu nhánh #4 và mở PR phụ thuộc nhắm nhánh đó. Nếu #4 đóng mà chưa merge, kiểm tra những gì đã có trên main trước khi chọn phần cần kế thừa.
-
-Mục tiêu là đi dạo thư thái, tự do ngắm mây trời và chụp ảnh ở mọi chỗ đứng được. Mọi nhiệm vụ đều phụ. Giữ tiếng Việt, các cảnh mở sẵn, bản lưu cũ và bản chơi ngoại tuyến.
-
-Ưu tiên giảm khựng khi đi và xoay máy ở Thung lũng Hổ Phách. Đo lại bản gốc trên cùng thiết bị theo tài liệu, tìm nguyên nhân bằng profiler, thử từng thay đổi và triển khai phương án có số liệu tốt nhất. Đừng chỉ hạ độ phân giải, bỏ cảnh vật hoặc tối ưu FPS trung bình. Kiểm tra p95, khung trên 50 ms, tam giác, lượt vẽ, kích thước bộ đệm và ảnh so sánh. Giữ độ mượt cả ba vùng trời. Thử máy ảnh ngang và dọc, JPEG không có giao diện, đổi cảnh, tải lại và cả ba mức đồ họa.
-
-Chạy test và build, cập nhật tài liệu kết quả, commit mã nguồn kèm index.html đã dựng nếu bản chơi thay đổi. Push nhánh riêng, mở PR, kiểm tra GitHub Actions và Vercel Preview. Gửi tôi link chơi thử, PR, bảng trước/sau, cấu hình đo và hạn chế còn lại. Không công khai secret hoặc ID triển khai. Chưa merge hay deploy production khi tôi chưa yêu cầu.
+Tiếp tục Wanderest từ main mới nhất. Đọc AGENTS.md, README.md, docs/performance-handoff.md, docs/mirrorlake-tempest.md và workflow. Kiểm tra nhánh, PR và thay đổi cục bộ rồi tạo nhánh riêng. Ưu tiên điều tra khung chậm khi dùng phép dưới mưa ở Mirrorlake. Chơi thử và đo trước khi sửa, lặp lại cùng điều kiện ít nhất ba lần mỗi bản. Giữ ảnh chất lượng cao, lưu cũ và khả năng chơi offline. Báo cáo FPS, p95, khung chậm, độ phân giải thực, cấu hình và giới hạn. Chạy test, build, cập nhật tài liệu, commit, push và mở PR kèm Preview. Chỉ merge hoặc triển khai production khi có yêu cầu mới.
 ```

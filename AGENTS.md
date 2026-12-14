@@ -4,6 +4,8 @@ Wanderest là game đi cảnh 3D trên trình duyệt. Ưu tiên tự do đi b�
 
 Khi thêm cảnh, kiểm tra bố cục ngang và dọc, góc nhìn lên trời, đi bộ, ảnh có và không có nhân vật, chuyển cảnh và tải lại. Đo FPS, số tam giác, lượt vẽ và độ phân giải nội bộ trên cùng thiết bị. Giữ riêng tọa độ của làng và điểm ngắm cảnh.
 
+Đọc [bàn giao hiện tại](docs/performance-handoff.md) trước khi chọn việc. Với Mirrorlake, xem thêm [kiến trúc, điều khiển và tuyến thử Đảo Chuông](docs/mirrorlake-tempest.md).
+
 ## Chạy từ bản sao mới
 
 Dùng Node.js 22 LTS trở lên với npm, Git và trình duyệt hỗ trợ WebGL 2. Từ thư mục chứa `package.json`, chạy lần lượt các lệnh sau. Trên PowerShell có thể dùng `npm.cmd` nếu chính sách máy chặn `npm.ps1`.
