@@ -1,5 +1,8 @@
 import * as T from 'three'
 
+const normalSlack = 0.032,
+  planeSlack = 0.16
+
 // Static batches are already in world space. Keep one draw per material,
 // even when the camera sees several disconnected cells.
 function partition(position, index) {
@@ -29,6 +32,15 @@ function partition(position, index) {
   const groups = [...cells.values()]
   for (const cell of groups) {
     cell.bounds.expandByScalar(0.35) // Wind displacement
+    // Bound the change of signed distance for any point in this cell
+    // when reusing the broad phase during a small camera turn.
+    const { min, max } = cell.bounds
+    const radius = Math.hypot(
+      Math.max(Math.abs(min.x), Math.abs(max.x)),
+      Math.max(Math.abs(min.y), Math.abs(max.y)),
+      Math.max(Math.abs(min.z), Math.abs(max.z)),
+    )
+    cell.bounds.expandByScalar(radius * normalSlack + planeSlack)
     cell.indices = new source.constructor(cell.indices)
   }
   index.setUsage(T.DynamicDrawUsage)
@@ -38,6 +50,7 @@ function partition(position, index) {
 export function staticVisibility(geometries) {
   const cache = new WeakMap()
   const frustum = new T.Frustum(),
+    wide = new T.Frustum(),
     matrix = new T.Matrix4(),
     previous = new T.Matrix4()
   let lastCamera = false,
@@ -50,9 +63,24 @@ export function staticVisibility(geometries) {
       )
     const moved =
       !!camera !== lastCamera || (!!camera && !matrix.equals(previous))
-    lastCamera = !!camera
-    if (moved) revision++
-    if (camera && moved) frustum.setFromProjectionMatrix(previous.copy(matrix))
+    if (moved) {
+      if (camera) frustum.setFromProjectionMatrix(previous.copy(matrix))
+      if (
+        !camera ||
+        !revision ||
+        frustum.planes.some(
+          (plane, i) =>
+            Math.abs(plane.constant - wide.planes[i].constant) > planeSlack ||
+            plane.normal.distanceToSquared(wide.planes[i].normal) >
+              normalSlack ** 2,
+        ) ||
+        !lastCamera
+      ) {
+        revision++
+        if (camera) wide.copy(frustum)
+      }
+      lastCamera = !!camera
+    }
     for (const geometry of geometries) {
       // Each detail level has its own index buffer and draw range.
       const { index } = geometry
@@ -71,7 +99,7 @@ export function staticVisibility(geometries) {
       batch.revision = revision
       let changed = false
       for (const cell of batch.groups) {
-        const visible = !camera || frustum.intersectsBox(cell.bounds)
+        const visible = !camera || wide.intersectsBox(cell.bounds)
         if (cell.visible !== visible) changed = true
         cell.visible = visible
       }

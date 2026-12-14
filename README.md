@@ -10,9 +10,17 @@ Tải `index.html` bằng nút **Download raw file** trên GitHub rồi mở b�
 
 [Số đo và ảnh so sánh tại Thung lũng Hổ Phách](docs/valley-frame-pacing.md)
 
+## Hai lối đi theo tiếng gió
+
+Mở **O**, chọn **Đồng Hoa Gió** hoặc **Rừng Đom Đóm**. Đi dọc đường mòn tới tinh thể vàng. Sau nốt đầu tiên, các đốm sáng sẽ chỉ hai nhánh còn lại. Bật loa trong game để nghe giai điệu khi tìm đủ ba nốt. Dấu ◆ trong danh sách cảnh ghi lại những nốt đã tìm thấy. Bạn có thể đi theo bất kỳ thứ tự nào hoặc bỏ qua cả ba.
+
+Nhấn **K** để cất các tinh thể và đường chỉ dẫn khỏi khung hình. Cối xay gió, vòm đá, bầu trời và âm thanh đều tạo bằng mã trong game, không tải thêm tài nguyên từ mạng.
+
+[Ảnh và số đo của hai đường mòn](docs/wind-trails.md)
+
 ## Tìm góc nhìn
 
-- **O** hoặc nút tên địa điểm mở danh sách cảnh. **M** cũng mở danh sách ở ba vùng trời. Trong làng, M mở bản đồ địa phương.
+- **O** hoặc nút tên địa điểm mở danh sách cảnh. **M** cũng mở danh sách ở năm vùng trời. Trong làng, M mở bản đồ địa phương.
 - Dùng **WASD** hoặc cần cảm ứng để đi bộ. Kéo để nhìn quanh, nhấn **R** để đưa góc nhìn về mặc định.
 - Nhấn **U** khi dạo chơi để ẩn toàn bộ giao diện và đi tiếp. Nhấn **U** lần nữa để hiện lại. Trên màn hình cảm ứng, mở máy ảnh rồi chạm vào cảnh để ẩn các nút.
 - **K** hoặc **Chụp ảnh** dừng bước tại chỗ. Kéo để xoay, dùng thanh thu phóng hoặc con lăn, chọn **Thêm người** nếu thích. Chạm vào cảnh hoặc nhấn **U** để ẩn và hiện nút điều khiển.
@@ -25,7 +33,7 @@ Tải `index.html` bằng nút **Download raw file** trên GitHub rồi mở b�
 
 ![Đèo Cực Quang](docs/aurora.jpg)
 
-Ba vùng trời là ba đỉnh đồi nhỏ có thể đi bộ. Dãy núi xa, hải đăng và khinh khí cầu là cảnh nền. Chọn **Thung lũng Hổ Phách** để ghé làng. Trò chơi lưu vị trí làng riêng, cùng địa điểm và hướng nhìn gần nhất ở vùng trời. Bản lưu Phiêu lưu cũ tiếp tục ở làng.
+Ba vùng trời đầu có bán kính đi bộ 11,8 m. Hai đường mòn mới mở rộng bán kính lên 22 m. Dãy núi xa, hải đăng và khinh khí cầu là cảnh nền. Chọn **Thung lũng Hổ Phách** để ghé làng. Trò chơi lưu vị trí làng riêng, cùng địa điểm và hướng nhìn gần nhất ở vùng trời. Bản lưu Phiêu lưu cũ tiếp tục ở làng.
 
 ## Các hoạt động tùy chọn trong thung lũng
 

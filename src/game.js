@@ -1,5 +1,13 @@
-import { landscapeView } from './skies.js'
-import { places, moveVisitor, visitPoint, elevation } from './travel.js'
+import { landscapeView, atlas as skyNoise } from './skies.js'
+import {
+  discover as findEcho,
+  trailMask,
+  trails,
+  places,
+  moveVisitor,
+  visitPoint,
+  elevation,
+} from './travel.js'
 import { budget, locationName, lookScale, walkingHeight } from './scenery.js'
 import {
   fresh,
@@ -177,7 +185,7 @@ function boot() {
     shadowQuality()
     const low = !shooting && (mode === 1 || (mode === 0 && dpr < 0.84))
     canvas.classList.toggle('lightPass', !vista && low)
-    scene.userData.setDetail?.(low)
+    scene.userData.setDetail?.(low, low && (mode === 1 || dpr < 0.68))
     const pixels = [1152000, 409600, 3600000][mode]
     const scale =
       Math.min(
@@ -212,11 +220,11 @@ function boot() {
   }
   resize()
   window.addEventListener('resize', resize)
-  function note(f = 440, len = 0.23) {
+  function note(f = 440, len = 0.23, delay = 0) {
     if (!enabled) return
     const o = sound.createOscillator(),
       g = sound.createGain(),
-      t = sound.currentTime
+      t = sound.currentTime + delay
     o.type = 'sine'
     o.frequency.value = f
     o.connect(g)
@@ -559,15 +567,15 @@ function boot() {
     }
     release()
     guideYaw = null
+    const departing = vista
     if (vista) {
       scene.add(hero.root, hero.shadow)
-      vista.dispose()
       vista = null
     }
     if (id) {
       visitor = visitPoint(id, state.trip)
       vista = landscapeView(id)
-      vista.scene.add(hero.root, hero.shadow)
+      vista.mark(trailMask(id, state.echoes))
       yaw = visitor.yaw
       pitch = visitor.pitch
     } else {
@@ -575,6 +583,13 @@ function boot() {
       yaw = state.yaw
       pitch = villagePitch
     }
+    if (departing) {
+      // Retain common shader programs through the hand-off. The old scene
+      // no longer owns the traveller, so it can be released immediately.
+      if (vista) renderer.compile(vista.scene, cam)
+      departing.dispose()
+    }
+    if (vista) vista.scene.add(hero.root, hero.shadow)
     if (id) state.stroll = true
     $('ui').classList.remove('quietWalk')
     walkY = undefined
@@ -590,6 +605,12 @@ function boot() {
     resize()
     update()
     if (!initial) persist()
+    if (trails[id] && trailMask(id, state.echoes) !== 7)
+      toast(
+        enabled
+          ? 'Lại gần tinh thể vàng để nghe giai điệu'
+          : 'Tìm tinh thể vàng · Bật âm thanh để nghe nhạc',
+      )
     // Scene creation and shader compilation are not walking frames.
     last = performance.now()
   }
@@ -597,12 +618,25 @@ function boot() {
     if (dialog.open || shooting) return
     if (engaged(monster) || job)
       return toast('Chờ xong thao tác hoặc rời giao tranh để đổi cảnh')
+    // Generate the shared sky noise while the destination picker is idle.
+    window.requestIdleCallback?.(() => {
+      if (dialog.open) renderer.initTexture(skyNoise())
+    })
     modal(
       'Bạn muốn đi đâu?',
       'Chọn bất kỳ nơi nào. Kéo để nhìn quanh, dùng WASD hoặc cần di chuyển để tìm góc chụp.',
       [
-        ...[1, 2, 3, 0].map((id) => [
-          places[id] + (id === state.trip.place ? ' · Đang ở đây' : ''),
+        ...[1, 2, 3, 0, 4, 5].map((id) => [
+          places[id] +
+            (trails[id]
+              ? '  ·  ' +
+                trails[id]
+                  .map((_, i) =>
+                    trailMask(id, state.echoes) & (1 << i) ? '◆' : '◇',
+                  )
+                  .join(' ')
+              : '') +
+            (id === state.trip.place ? ' · Đang ở đây' : ''),
           () => {
             if (state.trip.place !== id) travel(id)
           },
@@ -1957,7 +1991,7 @@ function boot() {
       )
       cam.rotation.set(-tilt, yaw, 0, 'YXZ')
     }
-    vista.animate(cam, skyTime)
+    vista.animate(cam, skyTime, shooting)
     renderer.render(vista.scene, cam)
   }
   function frame(now) {
@@ -1981,7 +2015,19 @@ function boot() {
       if (!reducedMotion.matches) skyTime += dt
       if (!shooting) {
         const { dx, dz } = direction()
-        moveVisitor(visitor, state.trip.place, dx, dz, dt)
+        const id = state.trip.place
+        moveVisitor(visitor, id, dx, dz, dt)
+        const echo = findEcho(id, visitor.x, visitor.z, state.echoes)
+        if (echo) {
+          state.echoes = echo.found
+          const mask = trailMask(id, state.echoes)
+          vista.mark(mask)
+          if (mask === 7)
+            trails[id].forEach(([, , , tone], i) => note(tone, 1.2, i * 0.32))
+          else note(echo.tone, 0.82)
+          toast(mask === 7 ? 'Ba nốt nhạc · ' + places[id] : echo.name)
+          persist()
+        }
         advance(f, dt, state.stroll)
         clock += dt
         if (clock - lastSave > 1) {

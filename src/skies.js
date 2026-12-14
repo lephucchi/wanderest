@@ -1,10 +1,10 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { elevation } from './travel.js'
+import { elevation, trails, radius, mill } from './travel.js'
 
 let noise
 // A single repeating octave stack, generated once. The sky only samples the atlas.
-function atlas() {
+export function atlas() {
   if (noise) return noise
   const size = 256,
     values = new Float32Array(size * size)
@@ -58,11 +58,16 @@ function atmosphere(scene, id, time) {
         vec2 drift=vec2(t*.0025,t*.0007);
         float f=texture2D(cloud,uv+drift).r*.77+texture2D(cloud,uv*2.4+drift*1.6).r*.23;
         float a=smoothstep(.43,.57,f)*smoothstep(.01,.15,y);
-        #if REGION == 3
+        #if REGION == 3 || REGION == 5
         vec3 col=mix(vec3(.19,.32,.48),vec3(.019,.032,.13),smoothstep(0.,.58,y));
+        #if REGION == 5
+        col=mix(vec3(.59,.59,.76),vec3(.035,.095,.19),smoothstep(.0,.69,y));
+        col+=vec3(.22,.31,.35)*a*.52;
+        #else
         float arc=y-.45-.12*sin(n.x*5.+n.z*3.+t*.13)-.04*sin(13.*n.x+t*.26);
         float curtain=.43+.57*texture2D(cloud,vec2(n.x*3.+n.z+t*.02,y*.28)).r;
         col+=curtain*exp(-abs(arc)*6.)*(.35+.65*smoothstep(-.15,.04,arc))*mix(vec3(.04,1.,.69),vec3(.48,.22,.9),smoothstep(0.,.26,arc));
+        #endif
         vec2 p=uv*470.;float star=fract(sin(dot(floor(p),vec2(64.5,137.1)))*4723.7);
         col+=smoothstep(.978,1.,star)*(1.-smoothstep(.04,.37,length(fract(p)-.5)))*smoothstep(.04,.25,y);
         float moon=length(n-normalize(vec3(.52,.46,-1.)));
@@ -71,13 +76,21 @@ function atmosphere(scene, id, time) {
         #if REGION == 2
         vec3 low=vec3(1.,.62,.37),high=vec3(.24,.23,.51),lit=vec3(1.,.68,.46),shade=vec3(.59,.32,.46);
         vec3 sun=normalize(vec3(-.42,.136,-1.));
+        #elif REGION == 4
+        vec3 low=vec3(1.,.71,.55),high=vec3(.12,.48,.66),lit=vec3(1.,.95,.78),shade=vec3(.64,.48,.64);
+        vec3 sun=normalize(vec3(-.34,.32,-1.));
         #else
         vec3 low=vec3(.99,.83,.69),high=vec3(.043,.35,.68),lit=vec3(1.,.98,.91),shade=vec3(.61,.75,.88);
         vec3 sun=normalize(vec3(.58,.5,-1.));
         #endif
         vec3 col=mix(low,high,pow(smoothstep(.0,.85,y),.42));
         float d=length(n-sun);
-        col=mix(col,mix(lit,shade,smoothstep(.49,.79,f)),a*.96);
+        // A second sample toward the sun gives the cloud banks a fine golden rim.
+        float edge=texture2D(cloud,uv+drift+sun.xz*.018).r;
+        float rim=clamp((f-edge)*6.,0.,1.)*exp(-1.9*d);
+        vec3 vapor=mix(lit,shade,smoothstep(.46,.73,f));
+        col=mix(col,vapor+rim*vec3(.54,.32,.13),a*.96);
+        col+=vec3(.24,.15,.09)*exp(-abs(y-.09)*13.)*max(0.,1.-d);
         #if REGION == 1
         col+=vec3(1.,.82,.54)*(.38*exp(-6.*d)+.07*exp(-1.8*d));
         col=mix(col,vec3(1.,1.,.94),1.-smoothstep(.044,.049,d));
@@ -98,14 +111,25 @@ export function landscapeView(id) {
   const scene = new T.Scene(),
     t = { value: 0 },
     sky = atmosphere(scene, id, t)
-  const night = id === 3,
+  const forest = id === 5,
+    meadow = id === 4,
+    reach = radius(id),
+    night = id === 3 || forest,
     coast = id === 2
   let seed = 344 * id
   const rand = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const tau = 2 * Math.PI
-  const mist = night ? 0x49648c : coast ? 0xffb780 : 0xffe4c7
-  scene.fog = new T.FogExp2(mist, coast ? 0.021 : 0.016)
+  const mist = forest
+    ? 0x527490
+    : meadow
+      ? 0xffc990
+      : night
+        ? 0x49648c
+        : coast
+          ? 0xffb780
+          : 0xffe4c7
+  scene.fog = new T.FogExp2(mist, forest ? 0.041 : coast ? 0.021 : 0.016)
   scene.add(
     new T.HemisphereLight(
       night ? 0x98d7ff : 0xfff6df,
@@ -117,15 +141,20 @@ export function landscapeView(id) {
     night ? 0x80caff : coast ? 0xff9b68 : 0xffe7ba,
     night ? 1.05 : 2.05,
   )
-  sun.position.set(coast ? -6 : 6, 6, -4)
+  sun.position.set(coast || meadow ? -6 : 6, meadow ? 4 : 6, -10)
   scene.add(sun)
   const mat = new T.MeshLambertMaterial({
     vertexColors: true,
     flatShading: true,
     side: T.DoubleSide,
   })
-  const solid = [],
-    color = new T.Color()
+  // Reuse unit shapes within this scene, writing the final vertex streams
+  // directly. No per-tree geometry clones or intermediate GPU buffers.
+  const vertices = [],
+    pigment = []
+  const rock = new T.IcosahedronGeometry(1).attributes.position
+  const profiles = new Map()
+  const color = new T.Color()
   function tinted(g, c, x, y, z, w, h, d, ry = 0) {
     g.scale(w, h, d).rotateY(ry).translate(x, y, z)
     if (g.index) g = g.toNonIndexed()
@@ -137,23 +166,37 @@ export function landscapeView(id) {
     g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     return g
   }
-  function shape(...args) {
-    solid.push(tinted(...args))
+  function shape(unit, c, x, y, z, w, h, d, angle = 0) {
+    color.set(c)
+    const cs = Math.cos(angle),
+      sn = Math.sin(angle)
+    for (let i = 0; i < unit.count; i++) {
+      const u = unit.getX(i) * w,
+        v = unit.getZ(i) * d
+      vertices.push(
+        x + cs * u + sn * v,
+        y + h * unit.getY(i),
+        z + cs * v - sn * u,
+      )
+      pigment.push(color.r, color.g, color.b)
+    }
   }
-  const cone = (x, y, z, w, h, c, ratio = 0, n = 8) =>
-    shape(new T.CylinderGeometry(ratio, 1, 1, n), c, x, y + h / 2, z, w, h, w)
+  const cone = (x, y, z, w, h, c, ratio = 0, n = 8) => {
+    const key = ratio + '/' + n
+    if (!profiles.has(key))
+      profiles.set(
+        key,
+        new T.CylinderGeometry(ratio, 1, 1, n).toNonIndexed().attributes
+          .position,
+      )
+    shape(profiles.get(key), c, x, y + h / 2, z, w, h, w)
+  }
   const stone = (x, y, z, w, h, c) =>
-    shape(
-      new T.IcosahedronGeometry(1),
-      c,
-      x,
-      y,
-      z,
-      w,
-      h,
-      w * 0.84,
-      rand() * tau,
-    )
+    shape(rock, c, x, y, z, w, h, w * 0.84, rand() * tau)
+  const ridgeMaterial = new T.MeshBasicMaterial({
+    side: T.DoubleSide,
+    vertexColors: true,
+  })
   // Layered ridges around the entire horizon, with a low gap facing the sea.
   for (let k = 0; k < 3; k++) {
     const radius = 33 + k * 17,
@@ -197,14 +240,13 @@ export function landscapeView(id) {
     g.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     g.setIndex(ix)
-    scene.add(
-      new T.Mesh(
-        g,
-        new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true }),
-      ),
-    )
+    scene.add(new T.Mesh(g, ridgeMaterial))
   }
-  const land = new T.PlaneGeometry(38, 38, 56, 56).rotateX(-Math.PI / 2)
+  const side = trails[id] ? 58 : 38,
+    segments = trails[id] ? 72 : 56
+  const land = new T.PlaneGeometry(side, side, segments, segments).rotateX(
+    -Math.PI / 2,
+  )
   const pos = land.attributes.position,
     colors = []
   for (let i = 0; i < pos.count; i++) {
@@ -213,13 +255,36 @@ export function landscapeView(id) {
       r = Math.hypot(x, z)
     pos.setY(i, elevation(id, x, z))
     color.set(
-      r > 13 ? 0x554759 : night ? 0xdbe5ff : coast ? 0xb68147 : 0x96ad53,
+      r > reach + 1
+        ? 0x554759
+        : forest
+          ? 0x396366
+          : meadow
+            ? 0x94a642
+            : night
+              ? 0xdbe5ff
+              : coast
+                ? 0xb68147
+                : 0x96ad53,
     )
+    if (trails[id] && Math.abs(x - 1.6 * Math.sin(z * 0.35)) < 1.12)
+      color.set(forest ? 0x817881 : 0xd0ad66)
     color.multiplyScalar(0.76 + rand() * 0.33)
     colors.push(...color.toArray())
   }
   land.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   land.computeVertexNormals()
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.sunClock = t
+    shader.vertexShader =
+      'uniform float sunClock;\n' +
+      shader.vertexShader.replace(
+        '#include <color_vertex>',
+        `#include <color_vertex>
+      float shadow=sin(position.x*.26+position.z*.19-sunClock*.19);
+      vColor.rgb*=mix(vec3(.64,.7,.88),vec3(1.12,1.06,.98),smoothstep(-.65,.5,shadow));`,
+      )
+  }
   scene.add(new T.Mesh(land, mat))
   const sea = new T.Mesh(
     new T.PlaneGeometry(162, 162).rotateX(-Math.PI / 2),
@@ -280,7 +345,7 @@ export function landscapeView(id) {
   scene.add(sea)
   for (let i = 0; i < 64; i++) {
     const a = i * 2.4,
-      r = 12.7 + rand() * 1.3,
+      r = reach + 0.9 + rand() * 1.3,
       x = r * Math.sin(a),
       z = r * Math.cos(a)
     if (z < -7 && Math.abs(x) < 7) continue
@@ -330,25 +395,33 @@ export function landscapeView(id) {
     cone(x, 9.82, z, 1.19, 0.94, 0x9c2f2c)
     cone(x, 10.66, z, 0.049, 1.03, 0x242336)
   }
-  if (!night) {
+  if (!night || forest) {
     const blades = [],
+      weights = [],
       shades = []
-    for (let i = 0; i < 3600; i++) {
-      const x = rand() * 26 - 13,
-        z = rand() * 26 - 13
+    for (let i = 0; i < (trails[id] ? 12000 : 3600); i++) {
+      const x = (rand() * 2 - 1) * (reach + 1.2),
+        z = (rand() * 2 - 1) * (reach + 1.2)
       if (
-        Math.hypot(x, z) > 12.5 ||
+        Math.hypot(x, z) > reach + 0.7 ||
         Math.abs(x - 1.6 * Math.sin(z * 0.35)) < 0.88 + rand() * 0.4
       )
         continue
       const y = elevation(id, x, z) - 0.04,
         h = 0.14 + rand() * 0.35,
         w = 0.025 + rand() * 0.06
-      color.set(coast ? 0xd38a3c : 0x749143)
+      color.set(forest ? 0x153d43 : coast ? 0xd38a3c : 0x749143)
       blades.push(x - w, y, z, x + w, y, z, x + 0.11, y + h, z)
-      shades.push(...color.toArray(), ...color.toArray(), 0.91, 0.83, 0.36)
-      if (i % 5 === 0) {
-        color.set([0xfff6dd, 0xffb920, 0xff8376, 0xcc9bff][i % 4])
+      weights.push(0, 0, 1)
+      shades.push(
+        ...color.toArray(),
+        ...color.toArray(),
+        ...(forest ? [0.08, 0.29, 0.24] : [0.91, 0.83, 0.36]),
+      )
+      if (i % (forest ? 15 : meadow ? 2 : 5) === 0) {
+        color.set(
+          forest ? 0x75e2d7 : [0xfff6dd, 0xffb920, 0xff8376, 0xcc9bff][i % 4],
+        )
         blades.push(
           x + 0.04,
           y + h - 0.058,
@@ -360,20 +433,170 @@ export function landscapeView(id) {
           y + h + 0.086,
           z,
         )
+        weights.push(1, 1, 1)
         for (let j = 0; j < 3; j++) shades.push(...color.toArray())
+        if (meadow) {
+          // Cross the corolla so it reads from the side of the trail, too.
+          blades.push(
+            x + 0.11,
+            y + h - 0.046,
+            z - 0.11,
+            x + 0.11,
+            y + h + 0.065,
+            z + 0.12,
+            x + 0.11,
+            y + h + 0.11,
+            z - 0.05,
+          )
+          weights.push(1, 1, 1)
+          for (let j = 0; j < 3; j++)
+            shades.push(color.r, color.g * 0.86, color.b * 0.75)
+        }
       }
     }
     const grass = new T.BufferGeometry()
+    grass.setAttribute('flex', new T.Float32BufferAttribute(weights, 1))
     grass.setAttribute('position', new T.Float32BufferAttribute(blades, 3))
     grass.setAttribute('color', new T.Float32BufferAttribute(shades, 3))
-    scene.add(
-      new T.Mesh(
-        grass,
-        new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
-      ),
-    )
+    const bladesMat = new T.MeshBasicMaterial({
+      vertexColors: true,
+      side: T.DoubleSide,
+    })
+    bladesMat.onBeforeCompile = (shader) => {
+      shader.uniforms.breeze = t
+      shader.vertexShader =
+        'uniform float breeze;attribute float flex;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+        float gust=sin(position.x*.62+position.z*.46-breeze*1.6);
+        transformed.x+=.085*gust*flex;`,
+        )
+    }
+    scene.add(new T.Mesh(grass, bladesMat))
   }
-  scene.add(new T.Mesh(mergeGeometries(solid), mat))
+  let sails
+  if (meadow) {
+    const [x, z] = mill,
+      base = elevation(id, x, z) - 0.45
+    cone(x, base, z, 2.1, 7.4, 0xffce95, 0.67, 14)
+    cone(x, base + 7, z, 2, 2.7, 0x963e35, 0, 14)
+    cone(x, base + 5.2, z, 1.78, 0.22, 0x744137, 1, 14)
+    cone(x, base - 0.36, z, 2.2, 1.38, 0x735354, 0.97, 14)
+    cone(x, base + 6.88, z, 2.04, 0.14, 0x543437, 1, 14)
+    const timber = new T.BoxGeometry().toNonIndexed().attributes.position
+    shape(timber, 0x553132, x, base + 1.32, z + 2, 1.16, 2.7, 0.34)
+    for (let i = -2; i <= 2; i++)
+      shape(
+        timber,
+        0x905031,
+        x + i * 0.19,
+        base + 1.28,
+        z + 2.19,
+        0.177,
+        2.42,
+        0.06,
+      )
+    for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const frame = (c, u, y, r, w, h) =>
+        shape(
+          timber,
+          c,
+          x + Math.sin(a) * r + Math.cos(a) * u,
+          base + y,
+          z + Math.cos(a) * r - Math.sin(a) * u,
+          w,
+          h,
+          0.19,
+          a,
+        )
+      frame(0x452436, 0, 3.98, 1.76, 0.85, 1.14)
+      for (const u of [-0.17, 0.17])
+        for (const y of [3.78, 4.18]) frame(0xffbe62, u, y, 1.8, 0.27, 0.34)
+      frame(0x6b3531, 0, 3.39, 1.84, 1.16, 0.14)
+    }
+    const parts = []
+    for (let i = 0; i < 4; i++) {
+      const angle = (i * Math.PI) / 2
+      parts.push(
+        tinted(
+          new T.BoxGeometry(),
+          0x6a372a,
+          0,
+          2.55,
+          0,
+          0.14,
+          5.1,
+          0.14,
+        ).rotateZ(angle),
+        tinted(
+          new T.BoxGeometry(),
+          0xfff1ce,
+          0.49,
+          3.2,
+          0,
+          0.92,
+          3.45,
+          0.08,
+        ).rotateZ(angle),
+        tinted(
+          new T.BoxGeometry(),
+          0xbd432e,
+          0.49,
+          4.6,
+          0.08,
+          0.92,
+          0.28,
+          0.08,
+        ).rotateZ(angle),
+      )
+    }
+    sails = new T.Mesh(mergeGeometries(parts), mat)
+    sails.position.set(x, base + 6.5, z + 2.1)
+    scene.add(sails)
+  }
+  if (forest) {
+    for (let i = 0; i < 170; i++) {
+      const a = i * 2.4,
+        r = 23 + rand() * 7
+      const x = r * Math.sin(a),
+        z = r * Math.cos(a)
+      const h = x > 6 && x < 16 && z < -15 ? 9 : 7 + rand() * 14
+      cone(x, -3, z, 0.38 + rand() * 0.46, h, 0x342939, 0.43, 6)
+      for (let k = 0; k < 3; k++)
+        cone(
+          x,
+          h * (0.38 + 0.16 * k) - 3,
+          z,
+          3.7 - k * 0.7,
+          h * 0.54,
+          k === 2 ? 0x286368 : 0x133c44,
+          0,
+          6,
+        )
+    }
+    for (const [x, z] of trails[id]) {
+      const y = elevation(id, x, z)
+      for (let i = 0; i <= 12; i++) {
+        const a = (Math.PI * i) / 12
+        stone(
+          x + 2.4 * Math.cos(a),
+          y + 0.95 + 2.6 * Math.sin(a),
+          z,
+          0.55,
+          0.58,
+          0x66999b,
+        )
+      }
+      for (const dx of [-2.4, 2.4])
+        cone(x + dx, y - 0.7, z, 0.51, 1.8, 0x587676, 1)
+    }
+  }
+  const solid = new T.BufferGeometry()
+  solid.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  solid.setAttribute('color', new T.Float32BufferAttribute(pigment, 3))
+  solid.computeVertexNormals()
+  scene.add(new T.Mesh(solid, mat))
   const balloons = []
   if (id === 1) {
     const g = new T.SphereGeometry(2, 32, 14).toNonIndexed(),
@@ -437,9 +660,78 @@ export function landscapeView(id) {
       balloons.push({ balloon, x, y })
     }
   }
+  const beacons = []
+  let sparks, guides
+  if (trails[id]) {
+    const glow = new T.OctahedronGeometry(0.26)
+    const dots = []
+    for (const [x, z] of trails[id]) {
+      const y = elevation(id, x, z)
+      const gem = new T.Mesh(glow, new T.MeshBasicMaterial({ color: 0xffec8e }))
+      gem.position.set(x, y + 1.4, z)
+      gem.scale.y = 1.9
+      scene.add(gem)
+      beacons.push({ gem, y })
+      for (let i = 0; i < 85; i++) {
+        const a = rand() * tau,
+          r = rand() * 1.6
+        dots.push(x + r * Math.cos(a), y + rand() * 2.6, z + r * Math.sin(a))
+      }
+    }
+    for (let i = 0; i < (forest ? 650 : 140); i++) {
+      const x = rand() * 42 - 21,
+        z = rand() * 42 - 21
+      dots.push(x, elevation(id, x, z) + rand() * 5, z)
+    }
+    const motes = new T.BufferGeometry()
+    motes.setAttribute('position', new T.Float32BufferAttribute(dots, 3))
+    sparks = new T.Points(
+      motes,
+      new T.PointsMaterial({
+        size: forest ? 0.094 : 0.059,
+        color: forest ? 0xffed8b : 0xfff7dc,
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      }),
+    )
+    sparks.material.onBeforeCompile = (s) => {
+      s.uniforms.pulse = t
+      s.vertexShader =
+        'uniform float pulse;\n' +
+        s.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+        transformed.x+=.41*sin(position.z*3.+pulse*.67);
+        transformed.y+=.31*sin(position.x*2.+pulse);`,
+        )
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `diffuseColor.a*=1.-smoothstep(.06,.5,length(gl_PointCoord-.5));
+         #include <opaque_fragment>`,
+      )
+    }
+    scene.add(sparks)
+    // A few moving lights lead away from the first note along each fork.
+    guides = new T.Points(
+      new T.BufferGeometry(),
+      new T.PointsMaterial({
+        size: 0.092,
+        color: forest ? 0x80fbea : 0xffec93,
+        transparent: true,
+        opacity: 0.86,
+      }),
+    )
+    guides.geometry.setAttribute(
+      'position',
+      new T.BufferAttribute(new Float32Array(36 * 3), 3),
+    )
+    guides.frustumCulled = false
+    scene.add(guides)
+  }
   // Fine snow at different depths gives a scale reference when looking up.
   let snow
-  if (night) {
+  if (id === 3) {
     const flakes = new T.BufferGeometry(),
       particles = []
     for (let i = 0; i < 740; i++)
@@ -468,7 +760,45 @@ export function landscapeView(id) {
   }
   return {
     scene,
-    animate(cam, clock) {
+    mark(mask) {
+      if (guides) guides.userData.notes = mask
+      beacons.forEach(({ gem }, i) => {
+        gem.material.color.set(mask & (1 << i) ? 0x71fff0 : 0xffda51)
+      })
+    },
+    animate(cam, clock, photo) {
+      if (guides) {
+        const mask = guides.userData.notes
+        guides.visible = !!(mask & 1) && mask !== 7 && !photo
+        if (guides.visible) {
+          const pos = guides.geometry.attributes.position
+          let count = 0
+          for (const branch of [1, 2]) {
+            if (mask & (1 << branch)) continue
+            const [tx, tz] = trails[id][branch],
+              start = trails[id][0][1]
+            for (let i = 0; i < 18; i++) {
+              const u = (i / 18 + clock * 0.12) % 1
+              const x = u * tx,
+                z = start + (tz - start) * u
+              pos.setXYZ(
+                count++,
+                x,
+                elevation(id, x, z) + 0.66 + 0.12 * Math.sin(u * 14 + clock),
+                z,
+              )
+            }
+          }
+          guides.geometry.setDrawRange(0, count)
+          pos.needsUpdate = true
+        }
+      }
+      if (sails) sails.rotation.z = 0.4 + clock * 0.23
+      for (const { gem, y } of beacons) {
+        gem.visible = !photo
+        gem.rotation.y = clock * 1.5
+        gem.position.y = y + 1.42 + 0.17 * Math.sin(clock * 1.9)
+      }
       t.value = clock
       sky.position.copy(cam.position)
       if (bank) bank.rotation.y = clock * 0.004
