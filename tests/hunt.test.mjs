@@ -74,3 +74,52 @@ test('Rewards persist once per encounter and old saves start with the first hunt
   assert.equal(saved.stone, 6)
   assert.equal(readSave('{}').hunt, 0)
 })
+
+import { encounter, dens } from '../src/hunt.js'
+import { fighter, advanceFighter } from '../src/combat/fighter.js'
+test('optional contracts have reachable attacks and finite recovery', () => {
+  for (let i = 2; i < dens.length; i++) {
+    const m = encounter(i),
+      p = body(m.x, m.z + 1.6)
+    tick(m, p, 0.01, false, 0)
+    assert.equal(m.phase, 'wind')
+    assert.ok(tick(m, p, 1.2, false, 0) > 0)
+    assert.equal(m.phase, 'recover')
+  }
+})
+test('boss seals again at half health and faster wind still permits a perfect parry', () => {
+  const m = spawn(1),
+    p = body(15, 6.4),
+    f = fighter()
+  m.open = true
+  attack(m, p, 0, { damage: 5 })
+  assert.equal(m.stage, 2)
+  assert.equal(attack(m, p, 0), 0)
+  tick(m, p, 0.7, false, 0)
+  assert.ok(m.wind < 1)
+  advanceFighter(f, 0.01, true, 0)
+  assert.equal(tick(m, p, 0.8, true, 0, true, f), -2)
+  assert.ok(f.counter)
+  assert.equal(m.phase, 'stagger')
+})
+test('patrol hears running behind, investigates, leashes and cannot revive after death', () => {
+  const m = spawn(0),
+    p = body(19, -4)
+  tick(m, p, 2, false, 0)
+  assert.equal(m.phase, 'patrol')
+  m.heading = -Math.PI / 2
+  p.x = 16.9
+  p.vx = 5
+  tick(m, p, 0.02, false, 0)
+  assert.equal(m.phase, 'investigate')
+  m.x = 16
+  p.z = 9
+  tick(m, p, 0.02, false, 0)
+  assert.equal(m.phase, 'retreat')
+  tick(m, p, 1, false, 0)
+  assert.equal(m.phase, 'idle')
+  const q = body(14, -2.5)
+  attack(m, q, 0, { damage: 8 })
+  tick(m, q, 2, false, 0)
+  assert.equal(m.phase, 'death')
+})
