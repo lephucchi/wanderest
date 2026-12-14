@@ -90,3 +90,19 @@ test('partial uploads match a full rebuild across turns and skipped draws', () =
     )
   }
 })
+
+test('small turns reuse static indices but return an exact frustum for actors', () => {
+  const { geometry, camera, update } = setup()
+  update(camera)
+  const version = geometry.index.version
+  const actor = new T.Vector3(3.48, 0, -6)
+  assert.equal(update(camera).containsPoint(actor), false)
+  camera.rotation.y = -0.02
+  camera.updateMatrixWorld()
+  assert.equal(update(camera).containsPoint(actor), true)
+  assert.equal(geometry.index.version, version)
+  update(null)
+  assert.equal(geometry.drawRange.count, 4500)
+  update(camera)
+  assert.equal(geometry.drawRange.count, 3000)
+})
