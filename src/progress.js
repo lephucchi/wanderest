@@ -36,8 +36,19 @@ export function fresh() {
     east: eastSave(),
     quality: 0,
     echoes: 0,
+    dawn: false,
+    rain: false,
     stroll: true,
-    trip: { place: 1, x: 0, z: 3, yaw: 0, pitch: -0.09 },
+    trip: {
+      heading: 0,
+      anchored: false,
+      ashore: false,
+      place: 1,
+      x: 0,
+      z: 3,
+      yaw: 0,
+      pitch: -0.09,
+    },
   }
 }
 export function readSave(raw) {

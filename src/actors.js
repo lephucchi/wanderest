@@ -1,4 +1,5 @@
 import data from '../assets/rig.bin'
+import travellerLOD from '../assets/traveller-lod.bin'
 import anLOD from '../assets/an-lod.bin'
 import rig from '../assets/rig.json'
 import actions from '../assets/actions.json'
@@ -428,16 +429,13 @@ export function person(scene, npc = false, style = {}) {
   geom.computeVertexNormals()
   const original = geom.index
   let distant
-  if (npc) {
-    const body = new Uint16Array(
-      anLOD.buffer,
-      anLOD.byteOffset,
-      anLOD.byteLength / 2,
-    )
+  function distanceIndex() {
+    const lod = female ? anLOD : travellerLOD
+    const body = new Uint16Array(lod.buffer, lod.byteOffset, lod.byteLength / 2)
     const index = new Uint16Array(body.length + tri.length - count)
     index.set(body)
     index.set(original.array.subarray(count), body.length)
-    distant = new T.BufferAttribute(index, 1)
+    return new T.BufferAttribute(index, 1)
   }
   const bodyMesh = new T.SkinnedMesh(
     geom,
@@ -664,7 +662,8 @@ export function person(scene, npc = false, style = {}) {
     root,
     shadow,
     setDistant(active) {
-      if (distant) geom.setIndex(active ? distant : original)
+      if (active) distant ??= distanceIndex()
+      geom.setIndex(active ? distant : original)
     },
     dispose() {
       scene.remove(root, shadow)
@@ -687,7 +686,8 @@ export function person(scene, npc = false, style = {}) {
       progress = 0,
       variant = 0,
     ) {
-      root.position.set(b.x, b.y, b.z)
+      const seated = clip === 'row'
+      root.position.set(b.x, seated ? b.y - hip : b.y, b.z)
       root.rotation.y = facing
       shadow.position.set(b.x, ground(b.x, b.z) + 0.028, b.z)
       const speed = Math.hypot(b.vx, b.vz),
@@ -711,11 +711,13 @@ export function person(scene, npc = false, style = {}) {
       const twist =
         strike * (variant === 2 ? -0.48 : variant === 3 ? 0.18 : 0.35)
       const working = clip === 'dig' || clip === 'gather'
-      const lean = lerp(
-        0.02 + 0.12 * walk + 0.008 * Math.sin(t * 2.3),
-        weight ? motion(8) : 0,
-        weight,
-      )
+      const lean = seated
+        ? 0.08 + progress * 0.14
+        : lerp(
+            0.02 + 0.12 * walk + 0.008 * Math.sin(t * 2.3),
+            weight ? motion(8) : 0,
+            weight,
+          )
       bone[0].position.y =
         bind[0].y -
         0.009 -
@@ -736,19 +738,21 @@ export function person(scene, npc = false, style = {}) {
       tails.rotation.x = 0.12 * Math.sin(t * 1.9) + 0.38 * walk
       tails.rotation.z = 0.11 * Math.sin(t * 1.33)
       hoe.visible = clip === 'dig'
-      if (shield) shield.visible = !working && !style.resting
+      if (shield) shield.visible = !seated && !working && !style.resting
       for (const side of [0, 29]) {
         const s = side ? -1 : 1,
           k = side ? 4 : 0
-        const thigh = angle(k, -0.082),
-          knee = angle(k + 1, 0.164)
-        const arm =
-            angle(k + 2, 0.033) -
-            (side
-              ? strike * (variant === 3 ? 0.82 : variant === 4 ? 0.61 : 0.22)
-              : 0),
-          elbow =
-            !side && !npc && !working && !style.resting
+        const thigh = seated ? -1.4 : angle(k, -0.082),
+          knee = seated ? 0.89 : angle(k + 1, 0.164)
+        const arm = seated
+            ? -0.62 - progress * 0.36
+            : angle(k + 2, 0.033) -
+              (side
+                ? strike * (variant === 3 ? 0.82 : variant === 4 ? 0.61 : 0.22)
+                : 0),
+          elbow = seated
+            ? -0.88 + progress * 0.22
+            : !side && !npc && !working && !style.resting
               ? -1.29
               : angle(k + 3, -0.23)
         function limb(id, rot, parent, spread) {
