@@ -30,6 +30,8 @@ export function fresh() {
     yaw: -0.196,
     roof: 0,
     rest: '',
+    hunt: 0,
+    quality: 0,
   }
 }
 export function readSave(raw) {
@@ -48,6 +50,8 @@ export function readSave(raw) {
     }
   }
   restore(result, values)
+  for (const key of ['hunt', 'quality'])
+    if (![0, 1, 2].includes(result[key])) result[key] = 0
   if (
     result.farm.season < 2 ||
     !['choose', 'sunset', 'stars'].includes(result.rest)

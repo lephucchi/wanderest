@@ -51,7 +51,7 @@ export function world(scene, renderer) {
     far: 50,
   })
   ss.camera.updateProjectionMatrix()
-  ss.mapSize.set(1536, 1536)
+  ss.mapSize.set(1024, 1024)
   ss.radius = 1.53
   ss.bias = -0.00019
   ss.normalBias = 0.032
@@ -664,7 +664,7 @@ export function world(scene, renderer) {
       Math.sin(t * 0.45),
     )
     crops.forEach((m, i) => {
-      m.visible = i < 6 - f.loss
+      m.visible = growth > 0.008 && i < 6 - f.loss
       m.scale.setScalar(growth * (1 + 0.023 * Math.sin(t * 2 + i)))
       m.rotation.z = Math.sin(t * 2 + i) * 0.044
     })

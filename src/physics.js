@@ -84,9 +84,9 @@ export function integrate(b, dt, bounce = 0) {
   for (let pass = 0; pass < 3; pass++) {
     let collided = false
     for (const o of solids) {
-      if (ground(o.x, o.z) + o.h < b.y - 0.02) continue
       const hit = contact(b.x, b.z, b.r, o)
       if (!hit) continue
+      if (ground(o.x, o.z) + o.h < b.y - 0.02) continue
       const [nx, nz, depth] = hit
       b.x += nx * depth
       b.z += nz * depth

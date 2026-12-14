@@ -11,7 +11,8 @@ import {
 import { region } from './region.js'
 import { tend, next, duration, advance, spots } from './farm.js'
 import { equipment } from './views.js'
-import { route } from './guide.js'
+import { attack, tick, reward, spawn, dens, distance as dist } from './hunt.js'
+import { mask } from './beast.js'
 import * as T from 'three'
 import { world, villager } from './world.js'
 import { person } from './actors.js'
@@ -35,7 +36,7 @@ function boot() {
   const renderer = new T.WebGLRenderer({
     canvas,
     alpha: false,
-    antialias: true,
+    antialias: false,
     powerPreference: 'high-performance',
   })
   const scene = new T.Scene(),
@@ -73,8 +74,11 @@ function boot() {
     job = 0,
     flash = 0,
     notice = 0
-  let mode = 0,
-    dpr = Math.min(1.4, devicePixelRatio),
+  let monster = spawn(state.hunt),
+    health = 100
+  const paintMonster = mask(scene)
+  let mode = state.quality,
+    dpr = 1,
     sound = null,
     enabled = false
   const keys = new Set(),
@@ -85,7 +89,7 @@ function boot() {
     distance = 3.1,
     facing = 0,
     boom = 3,
-    navigation = null,
+    pending = null,
     phase = 0
 
   let guideYaw = null,
@@ -114,20 +118,24 @@ function boot() {
     guideYaw = Math.atan2(p.x - x, p.z - z)
     guidePitch = tilt
   }
-  function guide(target, done) {
-    const path = route(p, target)
-    if (!path.length) {
-      tracking = null
-      update()
-      toast('Hãy bước ra chỗ trống rồi thử lại')
-      return
+  function shadowQuality() {
+    for (const actor of [hero, an]) {
+      actor.root.traverse((obj) => {
+        if (!obj.isMesh) return
+        obj.userData.caster ??= obj.castShadow
+        obj.castShadow = mode === 2 && obj.userData.caster
+      })
     }
-    navigation = { path, done, timeout: 40 }
-    toast('Đang đi tới nơi · Di chuyển để dừng')
   }
   function resize() {
-    renderer.setPixelRatio(dpr)
-    renderer.setSize(innerWidth, innerHeight, false)
+    shadowQuality()
+    const pixels = [1440000, 810000, 3600000][mode]
+    const scale =
+      Math.min(
+        devicePixelRatio,
+        Math.sqrt(pixels / (innerWidth * innerHeight)),
+      ) * dpr
+    renderer.setDrawingBufferSize(innerWidth, innerHeight, scale)
     cam.aspect = innerWidth / innerHeight
     cam.fov = cam.aspect < 1 ? Math.min(92, fov + 12) : fov
     cam.updateProjectionMatrix()
@@ -245,20 +253,10 @@ function boot() {
     )
   }
   function objective() {
-    if (tracking)
-      return [
-        tracking,
-        tracking === 'plot'
-          ? 'Về Đồi Mộc'
-          : tracking === 'quarry'
-            ? 'Lấy đá'
-            : trail[state.story]?.[1] || 'Gặp An',
-      ]
+    if (tracking) return [tracking, pending?.label || spots[tracking].label]
     return next(f)
   }
   function journey(key) {
-    tracking = key
-    update()
     visit(key, () => {
       tracking = null
       face(...spots[key].aim, 0.17)
@@ -320,9 +318,14 @@ function boot() {
   }
   function atlas() {
     if (job || dialog.open) return
-    navigation = null
+    pending = null
     tracking = null
     const tasks = []
+    if (monster)
+      tasks.push([
+        'Săn ' + monster.label + ' · Bờ đông ' + (state.hunt + 1) + '/2',
+        trackHunt,
+      ])
     if (state.story < 3) {
       const [id, title] = trail[state.story]
       tasks.push([title, () => journey(id)])
@@ -346,6 +349,7 @@ function boot() {
         ' đá',
       tasks,
     )
+    if (monster) setDen()
     const map = document.createElement('div')
     map.id = 'valleyMap'
     for (const [id, label] of Object.entries({
@@ -355,6 +359,7 @@ function boot() {
       garden: 'Vườn',
       shrine: 'Đền cổ',
       gear: 'Cầu',
+      ...(monster ? { hunt: monster.label } : {}),
       player: 'Bạn',
     })) {
       const pt = id === 'player' ? p : spots[id],
@@ -427,7 +432,7 @@ function boot() {
   }
   function goHome() {
     if (!job && !dialog.open) {
-      navigation = null
+      pending = null
       journey('plot')
     }
   }
@@ -505,7 +510,6 @@ function boot() {
   $('customize').onclick = customize
   function customize() {
     if (dialog.open || job) return
-    navigation = null
     const draft = { ...state.style }
     const stage = new T.Scene(),
       camera = new T.PerspectiveCamera(36, 1, 0.03, 10)
@@ -561,6 +565,7 @@ function boot() {
           state.style = draft
           hero.dispose()
           hero = person(scene, false, draft)
+          shadowQuality()
           persist()
           toast('Đã đổi ngoại hình')
         },
@@ -621,18 +626,17 @@ function boot() {
   function settings() {
     modal(
       'Wanderest',
-      'Bấm E hoặc nút giữa màn hình để làm bước tiếp theo. Nhấn B để mở sổ tay, chăm rào và nhận việc. Q để tập ra đòn. Dùng WASD để đi hoặc dừng dẫn đường. Nhấp vào cảnh để nhìn bằng chuột, F để thả. Giữ I để chơi góc thứ ba. Shift để chạy, Space để nhảy, R để đặt lại góc nhìn.',
+      'WASD di chuyển · Shift chạy · E tương tác gần. M chọn điểm đến, tự đi theo dấu vàng. Qua cầu phía đông săn quái. Q hoặc chuột trái tấn công, giữ chuột phải để đỡ, Space nhảy né. F thả chuột, I giữ để xem nhân vật, B sổ tay.',
       [
         ['Tiếp tục'],
         [
           'Hình ảnh · ' + ['Tự động', 'Tiết kiệm', 'Chi tiết cao'][mode],
           () => {
             mode = (mode + 1) % 3
-            dpr = [
-              Math.min(1.4, devicePixelRatio),
-              0.8,
-              Math.min(2, devicePixelRatio),
-            ][mode]
+            state.quality = mode
+            persist()
+            dpr = 1
+            renderer.shadowMap.needsUpdate = true
             resize()
             settings()
           },
@@ -680,6 +684,11 @@ function boot() {
       return
     }
     if (key === 'sell' || key === 'give') {
+      if (state.hunt === 2) {
+        state.hunt = 0
+        monster = spawn(0)
+        setDen()
+      }
       state.rest = 'choose'
       update()
       persist()
@@ -709,14 +718,36 @@ function boot() {
     )
     renderer.shadowMap.needsUpdate = true
   }
-  function visit(place, done) {
+  function setDen() {
+    const den = dens[state.hunt]
+    spots.hunt = { ...den, aim: [den.x, den.z] }
+  }
+  function trackHunt() {
+    if (!monster) return
+    setDen()
+    tracking = 'hunt'
+    pending = null
+    update()
+    toast(
+      p.x < 8.6
+        ? 'Qua cầu phía đông · WASD theo dấu vàng'
+        : 'Tìm ' + monster.label + ' theo dấu vàng',
+    )
+  }
+  if (monster) setDen()
+  $('hunt').onclick = trackHunt
+  function visit(place, done, label = spots[place].label) {
     const spot = spots[place]
-    const arrive = () => {
-      face(...spot.aim, 0.22)
-      done()
+    if (dist(p, spot) > 1.65) {
+      tracking = place
+      pending = { done, label }
+      update()
+      toast('Đi theo dấu vàng · E khi đến gần')
+      return
     }
-    if (Math.hypot(p.x - spot.x, p.z - spot.z) < 1.35) arrive()
-    else guide(spot, arrive)
+    tracking = pending = null
+    face(...spot.aim, 0.22)
+    done()
   }
   function task(key) {
     if (key === 'practice') {
@@ -780,27 +811,54 @@ function boot() {
   }
   function action() {
     if (dialog.open || job || !p.grounded) return
-    if (navigation) {
-      tracking = null
-      navigation = null
-      guideYaw = null
-      toast('Đã dừng dẫn đường')
+    if (monster && monster.phase !== 'idle') return
+    if (
+      tracking &&
+      tracking !== 'hunt' &&
+      pending &&
+      dist(p, spots[tracking]) <= 1.65
+    ) {
+      visit(tracking, pending.done)
       return
     }
-    if (tracking) {
-      journey(tracking)
+    const key = nearby()
+    if (!key) {
+      toast('Hãy đến gần điểm tương tác · WASD')
       return
     }
-    const key = objective()[0]
-    if (key === 'practice' && Math.hypot(p.x + 1.34, p.z + 5.44) < 1.92) {
+    if (key === 'practice') {
       strike()
       return
     }
-    visit(key, () => task(key))
+    if (
+      ['plot', 'quarry', 'shrine', 'tower'].includes(key) ||
+      (key === 'trade' && f.phase !== 'trade')
+    ) {
+      journey(key)
+      return
+    }
+    task(key)
+  }
+  function nearby() {
+    const key = next(f)[0]
+    if (dist(p, spots[key]) <= 1.65) return key
+    const ids = ['garden', 'wood', 'practice', 'plot', 'quarry']
+    if (f.quest < 2) ids.push(f.quest ? 'mill' : 'gear')
+    if (state.story < 3) ids.push(trail[state.story][0])
+    let nearest = 1.65,
+      result = ''
+    for (const id of ids) {
+      const d = dist(p, spots[id])
+      if (d < nearest) {
+        nearest = d
+        result = id
+      }
+    }
+    return result
   }
   function journal() {
     if (job || dialog.open) return
-    navigation = null
+    pending = null
     tracking = null
     const jobs = [
       ['Bản đồ & nhiệm vụ · M', atlas],
@@ -809,7 +867,7 @@ function boot() {
       ['Dừng chân · Ngắm hồ', () => chooseRest(false)],
     ]
     const garden = (label, key) =>
-      jobs.push([label, () => visit('garden', () => apply(key))])
+      jobs.push([label, () => visit('garden', () => apply(key), label)])
     if (f.fence > 0 && f.fence < 99) garden('Sửa rào · 1 gỗ / +55%', 'fix')
     if (!f.fence) garden('Dựng rào · 3 gỗ', 'build')
     if (f.fence && !f.reinforced) garden('Gia cố lâu bền · 5 xu', 'upgrade')
@@ -847,7 +905,28 @@ function boot() {
   $('book').onclick = journal
   function strike() {
     if (job || !p.grounded || dialog.open) return
-    play('strike', 0.67)
+    play('strike', 0.49)
+    const hit = attack(monster, p, yaw)
+    if (hit) {
+      note(hit === 2 ? 480 : 325, 0.11)
+      if (reward(state, monster)) {
+        toast(
+          monster.label +
+            ' đã tan · ' +
+            (state.hunt === 1 ? '+6 xu, +2 đá' : '+14 xu, +4 đá'),
+        )
+        monster = spawn(state.hunt)
+        if (monster) {
+          setDen()
+          tracking = 'hunt'
+        } else tracking = null
+        pending = null
+        health = 100
+        persist()
+        update()
+      }
+      return
+    }
     if (Math.hypot(p.x + 1.34, p.z + 5.44) < 1.92) {
       facing = Math.atan2(-1.34 - p.x, -5.44 - p.z)
       flash = 0.54
@@ -863,7 +942,7 @@ function boot() {
     }
   }
   function jump() {
-    if (p.grounded && !job && !navigation) {
+    if (p.grounded && !job) {
       jumpAge = 0
       p.vy = 5.75
       p.grounded = false
@@ -871,18 +950,22 @@ function boot() {
     }
   }
   $('jump').onclick = jump
+  $('parry').onpointerdown = (e) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    keys.add('block')
+  }
+  $('parry').onlostpointercapture = () => keys.delete('block')
   $('action').onclick = action
   {
     const el = $('guard')
     el.onpointerdown = (e) => {
       el.setPointerCapture(e.pointerId)
-      keys.add('block')
       strike()
     }
-    el.onlostpointercapture = () => keys.delete('block')
   }
   window.addEventListener('keydown', (e) => {
     if (dialog.open) return
+    if (e.code === 'KeyG' && !e.repeat) trackHunt()
     if (e.code === 'KeyI') {
       e.preventDefault()
       keys.add(e.code)
@@ -973,9 +1056,8 @@ function boot() {
   canvas.onmousedown = (e) => {
     if (e.button === 2) {
       keys.add('mouseGuard')
-      strike()
     }
-    if (locked() && e.button === 0) action()
+    if (locked() && e.button === 0) strike()
   }
   window.addEventListener('mouseup', (e) => {
     if (e.button === 2) keys.delete('mouseGuard')
@@ -1020,8 +1102,7 @@ function boot() {
       resize()
     }
   }
-  const holding = () =>
-    keys.has('KeyQ') || keys.has('mouseGuard') || keys.has('block')
+  const holding = () => keys.has('mouseGuard') || keys.has('block')
   function step(dt) {
     jumpAge += dt
     const oldLoss = f.loss,
@@ -1050,45 +1131,11 @@ function boot() {
     const x = move('KeyD', 'ArrowRight') - move('KeyA', 'ArrowLeft') + stick.x
     const z = move('KeyS', 'ArrowDown') - move('KeyW', 'ArrowUp') + stick.z
     let { dx, dz } = movement(x, z, yaw, {
-      working: job > 0,
+      working: job > 0 && clip !== 'strike',
       blocking: holding(),
       sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
     })
-    if (x || z) {
-      guideYaw = null
-      if (navigation) {
-        navigation = null
-
-        update()
-        toast('Đã dừng dẫn đường')
-      }
-    }
-    if (navigation) {
-      const next = navigation.path[0]
-      const X = next.x - p.x,
-        Z = next.z - p.z,
-        d = Math.hypot(X, Z)
-      navigation.timeout -= dt
-      if (navigation.timeout < 0) {
-        navigation = null
-
-        update()
-        toast('Di chuyển bằng WASD để tiếp tục')
-      } else if (d < 0.105) {
-        navigation.path.shift()
-        if (!navigation.path.length) {
-          const done = navigation.done
-          navigation = null
-          p.vx = p.vz = 0
-          done()
-        }
-      } else {
-        const k = Math.min(3.2, d * 8) / d
-        dx = k * X
-        dz = k * Z
-        face(next.x, next.z, 0.07)
-      }
-    }
+    if (x || z) guideYaw = null
     if (guideYaw !== null) {
       const s = 1 - Math.exp(-dt * 7)
       yaw += Math.atan2(Math.sin(guideYaw - yaw), Math.cos(guideYaw - yaw)) * s
@@ -1096,6 +1143,30 @@ function boot() {
     }
     steer(p, dx, dz, dt)
     integrate(p, dt)
+    if (monster) {
+      const loss = tick(
+        monster,
+        p,
+        dt,
+        holding() && !job,
+        yaw,
+        tracking === 'hunt',
+      )
+      if (loss < 0) toast('Đỡ thành công · Phản công!')
+      if (loss > 0) {
+        health -= loss
+        note(105, 0.17)
+        $('wound').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 480 })
+        if (health <= 0) {
+          Object.assign(p, body(-0.36, 3.85))
+          health = 100
+          monster = spawn(state.hunt)
+          toast('Bạn đã kiệt sức · Trở về vườn, giữ nguyên vật phẩm')
+          persist()
+        }
+      }
+      if (monster.phase === 'idle') health = Math.min(100, health + dt * 6)
+    }
     phase += Math.hypot(p.vx, p.vz) * dt * 3.18
     growth +=
       ((f.phase === 'grow'
@@ -1111,6 +1182,37 @@ function boot() {
     npcTurn = 0.58,
     lastHint = ''
   function draw(dt) {
+    paintMonster(monster, p, clock)
+    const fighting = monster && monster.phase !== 'idle'
+    $('battle').hidden = !fighting
+    $('hunt').hidden = !monster || !!fighting
+    const title = state.hunt ? 'G · Săn Chúa Rễ' : 'G · Săn Nanh Sương qua cầu'
+    if ($('hunt').textContent !== title) $('hunt').textContent = title
+    if (fighting) {
+      const line =
+        monster.label +
+        '  ' +
+        monster.hp +
+        '/' +
+        monster.max +
+        '   ·   Bạn ' +
+        Math.ceil(health) +
+        ' HP'
+      if ($('vital').textContent !== line) $('vital').textContent = line
+      const cue =
+        monster.phase === 'wind'
+          ? 'Né hoặc giữ chuột phải để đỡ'
+          : monster.index && !monster.open
+            ? 'Giáp rễ · Né hoặc đỡ để phá giáp'
+            : monster.phase === 'recover'
+              ? 'Phản công ×2 · Q hoặc chuột trái'
+              : 'Nhắm vào quái · Q hoặc chuột trái'
+      $('wind').style.transform =
+        'scaleX(' +
+        (monster.phase === 'wind' ? 1 - monster.timer / monster.wind : 0) +
+        ')'
+      if ($('cue').textContent !== cue) $('cue').textContent = cue
+    }
     landscape(clock)
     tickWorld(clock, growth, waterWheel.angle, f, flash)
     const gaze =
@@ -1120,7 +1222,8 @@ function boot() {
     npcTurn +=
       Math.atan2(Math.sin(gaze - npcTurn), Math.cos(gaze - npcTurn)) *
       (1 - Math.exp(-dt * 4.5))
-    an.pose(clock, dt, npc, npcTurn)
+    an.root.visible = an.shadow.visible = dist(p, npc) < 16
+    if (an.root.visible) an.pose(clock, dt, npc, npcTurn)
     const block = holding() && !job
     const pace = clamp(Math.hypot(p.vx, p.vz) * 0.32, 0, 1)
     const bend = job ? Math.sin((Math.PI * job) / span) : 0
@@ -1135,13 +1238,14 @@ function boot() {
     hero.shadow.visible = inspecting
     if (inspecting) {
       const walking = Math.hypot(p.vx, p.vz) > 0.22
-      const target = walking
-        ? Math.atan2(p.vx, p.vz)
-        : block || job
-          ? flash
-            ? facing
-            : yaw + Math.PI
-          : facing
+      const target =
+        walking && !(job && clip === 'strike')
+          ? Math.atan2(p.vx, p.vz)
+          : block || job
+            ? flash
+              ? facing
+              : yaw + Math.PI
+            : facing
       facing +=
         Math.atan2(Math.sin(target - facing), Math.cos(target - facing)) *
         (1 - Math.exp(-dt * 14))
@@ -1168,7 +1272,7 @@ function boot() {
         if (
           y < ground(x, z) + 0.19 ||
           solids.some(
-            (o) => o.h + ground(o.x, o.z) > y - 0.13 && contact(x, z, 0.16, o),
+            (o) => contact(x, z, 0.16, o) && o.h + ground(o.x, o.z) > y - 0.13,
           )
         ) {
           reach = Math.max(0.18, d - 0.11)
@@ -1185,19 +1289,28 @@ function boot() {
       }
     }
     cam.updateMatrixWorld()
-    for (const tree of scene.userData.crowns) tree.obj.visible = true
+
     const [key, tip] = objective(),
-      spot = spots[key],
+      spot =
+        key === 'hunt' && p.x < 8.6
+          ? {
+              x: 6.11,
+              z: -3.33,
+              aim: [p.x < 3.3 ? 3.5 : 8.8, -3.33],
+              label: 'Qua cầu',
+            }
+          : spots[key],
       aim = spot.aim
     marker
       .set(
         aim[0],
-        (key === 'trade' || key === 'practice' ? 2.06 : 1.31) +
+        ground(...aim) +
+          (key === 'trade' || key === 'practice' ? 2.06 : 1.31) +
           Math.sin(clock * 3) * 0.065,
         aim[1],
       )
       .project(cam)
-    $('tag').hidden = false
+    $('tag').hidden = !!fighting
     const behind = marker.z > 1
     $('tag').style.left =
       clamp(
@@ -1211,29 +1324,31 @@ function boot() {
         119,
         innerHeight - 80,
       ) + 'px'
-    const label = Math.hypot(p.x - spot.x, p.z - spot.z) > 3 ? spot.label : ''
+    const meters = Math.round(dist(p, spot))
+    const label = meters > 2 ? spot.label + ' · ' + meters + ' m' : ''
     if ($('label').textContent !== label) $('label').textContent = label
-    const hint = navigation
-      ? 'Dừng di chuyển'
-      : job
-        ? 'Đang thực hiện…'
-        : key === 'practice' && Math.hypot(p.x + 1.34, p.z + 5.44) < 1.92
-          ? 'Tập ra đòn'
-          : tip
+    const close =
+      tracking && pending && dist(p, spot) <= 1.65 ? tracking : nearby()
+    $('action').hidden = !close || !!fighting
+    const hint = job
+      ? 'Đang thực hiện…'
+      : close === key
+        ? tip
+        : {
+            garden: 'Chăm vườn',
+            wood: 'Nhặt gỗ',
+            practice: 'Tập ra đòn',
+            quarry: 'Lấy đá',
+            plot: 'Xây nhà',
+            trade: 'Gặp An',
+            gear: 'Lấy bánh răng',
+            mill: 'Sửa guồng',
+            tower: 'Đọc bia',
+            shrine: 'Mở ấn',
+          }[close] || ''
     if (lastHint !== hint) $('hint').textContent = lastHint = hint
-    const reflected = scene.userData.renderWater(
-      clock,
-      mode === 0 && dpr < 0.89 ? 1 : mode,
-    )
-    const moving =
-      Math.hypot(p.vx, p.vz) > 1 ||
-      job > 0 ||
-      flash > 0 ||
-      !p.grounded ||
-      holding()
-    const interval =
-      mode === 2 ? 0.025 : mode === 1 ? 0.23 : moving ? 0.056 : 0.31
-    if (clock < 0.33 || (!reflected && clock - lastDepth > interval)) {
+    scene.userData.renderWater(clock, mode === 2 ? 2 : 1)
+    if (mode === 2 && clock - lastDepth > 0.12) {
       renderer.shadowMap.needsUpdate = true
       lastDepth = clock
     }
@@ -1287,22 +1402,21 @@ function boot() {
     renderer.info.autoReset = false
     renderer.info.reset()
     acc += dt
-    while (acc >= 1 / 90) {
-      step(1 / 90)
-      acc -= 1 / 90
+    while (acc > 0) {
+      const slice = Math.min(acc, 1 / 90)
+      step(slice)
+      acc -= slice
     }
     draw(dt)
     frames++
     elapsed += seconds
     if (elapsed >= 2) {
       fps = Math.round(frames / elapsed)
-      if (mode === 0 && fps > 55 && dpr < Math.min(devicePixelRatio, 1.39)) {
-        dpr = Math.min(1.4, devicePixelRatio, dpr + 0.035)
-        resize()
-      }
-      if (mode === 0 && frames > 1 && fps < 43 && dpr > 0.76) {
-        dpr = Math.max(0.75, dpr * 0.84)
-        resize()
+      if (mode === 0 && frames > 1) {
+        const old = dpr
+        if (fps < 49) dpr = Math.max(0.55, dpr * 0.84)
+        else if (fps > 57 && dpr < 1) dpr = Math.min(1, dpr + 0.05)
+        if (old !== dpr) resize()
       }
       frames = elapsed = 0
     }
