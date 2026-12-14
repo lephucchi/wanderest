@@ -6,6 +6,8 @@ Wanderest là game đi cảnh 3D trên trình duyệt. Tìm một khoảng trờ
 
 Tải `index.html` bằng nút **Download raw file** trên GitHub rồi mở bằng trình duyệt hỗ trợ WebGL 2. Có thể chơi ngoại tuyến với riêng tệp này.
 
+[Bàn giao tối ưu hiệu năng và prompt cho Codex](docs/performance-handoff.md)
+
 ## Tìm góc nhìn
 
 - **O** hoặc nút tên địa điểm mở danh sách cảnh. **M** cũng mở danh sách ở ba vùng trời. Trong làng, M mở bản đồ địa phương.
