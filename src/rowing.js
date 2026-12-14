@@ -1,3 +1,4 @@
+import { keepClear, onLand, surfaceY } from './islet.js'
 import { clamp } from './physics.js'
 
 export const lakeId = 6
@@ -13,13 +14,15 @@ export function launch(saved) {
     valid && Number.isFinite(saved[key])
       ? Math.atan2(Math.sin(saved[key]), Math.cos(saved[key]))
       : fallback
-  return {
+  const ashore = valid && saved.ashore === true && onLand(saved.x, saved.z)
+  const v = {
     x: valid ? saved.x : 0,
     z: valid ? saved.z : 12,
     y: 0,
     vx: 0,
     vz: 0,
-    grounded: false,
+    grounded: ashore,
+    ashore,
     yaw: angle('yaw', 0),
     pitch: clamp(angle('pitch', 0.11), -1.37, 1.42),
     heading: angle('heading', 0),
@@ -29,6 +32,11 @@ export function launch(saved) {
     effort: 0,
     time: 0,
   }
+  if (ashore) {
+    v.y = surfaceY(v.x, v.z)
+    v.anchored = true
+  } else keepClear(v)
+  return v
 }
 
 export function anchor(v) {
@@ -39,7 +47,7 @@ export function anchor(v) {
 // The hull coasts between strokes. Resolve the current along the shoreline
 // instead of reflecting the velocity back toward the camera.
 export function row(v, forward, helm, dt, calm = false) {
-  if (v.anchored) return 0
+  if (v.anchored || v.ashore) return 0
   forward = clamp(forward, -1, 1)
   helm = clamp(helm, -1, 1)
   const start = v.heading
@@ -68,6 +76,7 @@ export function row(v, forward, helm, dt, calm = false) {
       drag
     v.x += v.vx * h
     v.z += v.vz * h
+    keepClear(v)
     const r = Math.hypot(v.x, v.z)
     if (r > shore) {
       const x = v.x / r,

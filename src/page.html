@@ -193,6 +193,22 @@ dialog.rest{transition:opacity .4s}
 #boatControls span{border:none;color:#fff5df}
 @media(pointer:coarse),(max-width:900px){#boatControls span{display:none}#ui.afloat #boatControls{right:12px;left:auto;transform:none;bottom:28px}#boatControls button{padding:11px;font-size:13px}}
 @media(max-width:510px){#ui.afloat #boatControls{flex-direction:column;align-items:end}}
+#runes,#lakeSky{display:none}
+#ui.afloat #runes,#ui.afloat #lakeSky{display:flex;position:absolute;gap:5px;left:16px}
+#ui.afloat #lakeSky{top:66px}
+#ui.afloat #runes{bottom:6%}
+#lakeSky button,#runes button{color:#f4efe7;border:1px solid #ffebbc60;background:#14202acc;font-size:13px;border-radius:20px;padding:10px 13px;pointer-events:auto}
+#runes button{color:var(--tone)}
+#runes button:nth-child(1){--tone:#ff996d}
+#runes button:nth-child(2){--tone:#84eaff}
+#runes button:nth-child(3){--tone:#ddaeff}
+#runes button:nth-child(4){--tone:#8affc8}
+#runes button[aria-pressed=true]{color:#152026;background:var(--tone);font-weight:700}
+#lakeSky button[aria-pressed=true],#boatControls .near{background:#ffe1aa;color:#241f20}
+#ui.afloat #boatControls{right:18px;left:auto;transform:none}
+@media(max-width:1160px){#boatControls span{display:none}}
+@media(max-width:820px),(pointer:coarse){#ui.afloat #runes{bottom:auto;top:101px}#ui.afloat #lakeSky{top:57px}#ui.afloat #runes,#ui.afloat #lakeSky{left:10px}#lakeSky button,#runes button{font-size:12px;padding:9px 11px}#ui.afloat #toast{top:32%}}
+@media(max-height:490px){#ui.afloat #toast{top:54%}#ui.afloat #runes{top:55px;left:auto;right:12px}#ui.afloat #boatControls{flex-direction:row;right:10px;bottom:12px}}
 </style></head>
 <body>
 <canvas id="game"></canvas><div id="veil"></div>
@@ -211,7 +227,9 @@ dialog.rest{transition:opacity .4s}
 <button id="settings" aria-label="Tùy chỉnh" title="Tùy chỉnh (Esc)"><svg viewBox="0 0 24 24"><path d="M4 6H9M13 6H20M4 12H14M18 12H20M4 18H6M10 18H20"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button></div>
 <div id="quest"><h3>Mùa bí vàng</h3><div id="objective"></div><div id="ledger"></div><div id="storage"></div><button id="hunt">Săn quái · Qua cầu phía đông</button></div>
 <div id="tag"><span id="label"></span><svg viewBox="0 0 40 44"><path d="M20 2 37 19 20 37 3 19Z"/><path d="M20 11V20M20 25V26" stroke-width="3"/></svg></div>
-<div id="boatControls"><span>W/S chèo · A/D lái · Space neo · I đổi góc</span><button id="sunsetView" title="Ngắm chiều · Chạm để trở lại">Ngắm chiều <kbd>G</kbd></button><button id="moor">Thả neo</button><button id="boatCam">Toàn cảnh</button></div>
+<div id="lakeSky"><button id="timeLake" title="Đổi thời điểm (T)">Hoàng hôn</button><button id="rainLake" title="Đổi thời tiết (V)">Gọi mưa</button></div>
+<div id="runes" aria-label="Phép thuật"></div>
+<div id="boatControls"><span id="navLake"></span><button id="dock" title="Bến đảo (E)">Hướng bến</button><button id="sunsetView" title="Ngắm chiều · Chạm để trở lại">Ngắm chiều <kbd>G</kbd></button><button id="moor">Thả neo</button><button id="boatCam">Toàn cảnh</button></div>
 <div id="toast"></div>
 <div id="left" class="help"><span class="look" id="look">Nhấp để nhìn</span><span><kbd>W A S D</kbd> Đi</span><span><kbd>Shift</kbd> Chạy</span><span><kbd>F</kbd> <span id="mouseHint">Khóa chuột</span></span><span class="walkHelp"><kbd>U</kbd> Ẩn / hiện</span></div>
 <div id="stick"><div id="knob"></div></div>

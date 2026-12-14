@@ -1,3 +1,4 @@
+import { changeDeck, nearPier, pier, spells, walkIsland } from './islet.js'
 import { mirrorlake } from './mirrorlake.js'
 import { lakeId, launch, anchor, row } from './rowing.js'
 import { landscapeView, atlas as skyNoise } from './skies.js'
@@ -241,6 +242,7 @@ function boot() {
     if (!sound) sound = new AudioContext()
     sound.resume()
     enabled = !enabled
+    if (!enabled) vista?.listen?.(null)
     note(660)
     $('wave').setAttribute(
       'd',
@@ -276,6 +278,7 @@ function boot() {
   function modal(title, info, actions) {
     release()
     if (document.pointerLockElement === canvas) document.exitPointerLock()
+    vista?.quiet?.()
     dialog.replaceChildren()
     const h = document.createElement('h2')
     h.textContent = title
@@ -304,6 +307,7 @@ function boot() {
       Object.assign(state.trip, {
         heading: visitor.heading ?? 0,
         anchored: visitor.anchored ?? false,
+        ashore: visitor.ashore ?? false,
         x: visitor.x,
         z: visitor.z,
         yaw: walkLens?.yaw ?? yaw,
@@ -321,7 +325,10 @@ function boot() {
   }
   window.addEventListener('pagehide', persist)
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) persist()
+    if (document.hidden) {
+      persist()
+      vista?.quiet?.()
+    }
   })
   function resetProgress() {
     modal(
@@ -564,8 +571,96 @@ function boot() {
   function lake() {
     if (!dialog.open && !job && !engaged(monster)) chooseRest(false)
   }
+  let spell = 0
+  function cast(kind = spell, x = 0, y = 0) {
+    if (!vista?.draw || watching || shooting || dialog.open) return
+    if (kind !== spell) {
+      spell = kind
+      for (const [i, b] of [...$('runes').children].entries())
+        b.setAttribute('aria-pressed', String(i === spell))
+    }
+    vista.cast(cam, spell, x, y)
+  }
+  spells.forEach((label, i) => {
+    const b = document.createElement('button')
+    b.textContent = i + 1 + ' ' + label
+    b.setAttribute('aria-pressed', String(!i))
+    b.onclick = () => cast(i)
+    $('runes').append(b)
+  })
+  function lakeLabels() {
+    $('moor').hidden = visitor.ashore
+    $('moor').textContent = visitor.anchored ? 'Nhổ neo' : 'Thả neo'
+    $('sunsetView').textContent = state.dawn ? 'Ngắm sớm' : 'Ngắm chiều'
+    $('timeLake').textContent = state.dawn ? 'Bình minh' : 'Hoàng hôn'
+    $('rainLake').setAttribute('aria-pressed', String(state.rain))
+    $('rainLake').textContent = state.rain ? 'Tạnh mưa' : 'Gọi mưa'
+    $('boatCam').textContent = deckView
+      ? visitor.ashore
+        ? 'Góc mắt'
+        : 'Trên thuyền'
+      : 'Toàn cảnh'
+    $('navLake').textContent = visitor.ashore
+      ? 'WASD đi · E về thuyền'
+      : 'W/S chèo · A/D lái · Space neo'
+    pierLabel()
+  }
+  function pierLabel() {
+    const near = nearPier(visitor)
+    const label = near
+      ? visitor.ashore
+        ? 'Lên thuyền'
+        : 'Cập bến'
+      : visitor.ashore
+        ? 'Tìm thuyền'
+        : 'Hướng bến'
+    if ($('dock').textContent !== label) {
+      $('dock').textContent = label
+      $('dock').classList.toggle('near', near)
+    }
+  }
+  function dock() {
+    if (!vista?.draw || shooting || watching) return
+    release()
+    if (changeDeck(visitor)) {
+      yaw = visitor.yaw
+      pitch = 0.12
+      deckView = false
+      lakeLabels()
+      toast(
+        visitor.ashore
+          ? 'Đảo Chuông · 1–4 tung phép, chạm để nhắm'
+          : 'Đã rời bến',
+      )
+      persist()
+      return
+    }
+    yaw = Math.atan2(visitor.x - pier.x, visitor.z - pier.z)
+    pitch = 0.12
+    if (!visitor.ashore) {
+      visitor.heading = yaw
+      visitor.turn = 0
+      if (visitor.anchored) moor()
+    }
+    toast(
+      visitor.ashore
+        ? 'Đi về cầu gỗ để lên thuyền'
+        : 'Chèo thẳng tới cầu gỗ rồi nhấn Cập bến',
+    )
+  }
+  $('dock').onclick = dock
+  for (const [id, key] of [
+    ['rainLake', 'rain'],
+    ['timeLake', 'dawn'],
+  ])
+    $(id).onclick = () => {
+      state[key] = !state[key]
+      lakeLabels()
+      persist()
+    }
   function moor() {
     if (!vista?.draw || shooting || dialog.open) return
+    if (visitor.ashore) return
     anchor(visitor)
     $('moor').textContent = visitor.anchored ? 'Nhổ neo' : 'Thả neo'
     toast(visitor.anchored ? 'Đã neo thuyền' : 'Đang thả trôi')
@@ -601,7 +696,7 @@ function boot() {
   $('sunsetView').onclick = () => watchSunset(true)
   function switchBoatCam() {
     deckView = !deckView
-    $('boatCam').textContent = deckView ? 'Trên thuyền' : 'Toàn cảnh'
+    lakeLabels()
   }
   function travel(id, initial = false) {
     if (!initial) {
@@ -646,6 +741,7 @@ function boot() {
     $('moor').textContent = visitor?.anchored ? 'Nhổ neo' : 'Thả neo'
     deckView = false
     $('boatCam').textContent = 'Toàn cảnh'
+    if (id === lakeId) lakeLabels()
     $('toast').style.opacity = 0
     notice = 0
     fov = 71
@@ -656,9 +752,11 @@ function boot() {
     if (!initial) persist()
     if (id === lakeId)
       toast(
-        visitor.anchored
-          ? 'Thuyền đang neo'
-          : 'Buông chèo để thả trôi · K chụp ảnh',
+        visitor.ashore
+          ? 'Đảo Chuông · Tìm vòng đá trên đỉnh'
+          : visitor.anchored
+            ? 'Thuyền đang neo'
+            : 'E hướng bến · 1–4 tung phép · Bật loa để nghe tiếng hồ',
       )
     if (trails[id] && trailMask(id, state.echoes) !== 7)
       toast(
@@ -1486,6 +1584,11 @@ function boot() {
     if (vista) {
       if (e.code === 'Space') e.preventDefault()
       if (vista.draw && !e.repeat) {
+        if (e.code === 'KeyE') return dock()
+        if (e.code === 'KeyT') return $('timeLake').click()
+        if (e.code === 'KeyV') return $('rainLake').click()
+        if (e.code === 'KeyQ') return cast()
+        if (/^Digit[1-4]$/.test(e.code)) return cast(Number(e.code.at(-1)) - 1)
         if (e.code === 'KeyG') return watchSunset(true)
         if (e.code === 'Space') return moor()
         if (e.code === 'KeyI') return switchBoatCam()
@@ -1630,6 +1733,7 @@ function boot() {
   })
   canvas.onpointerdown = (e) => {
     if (watching) return watchSunset(false)
+    if (locked() && vista?.draw && !shooting && e.button === 0) return cast()
     if (locked() || e.button !== 0 || drag) return
     canvas.setPointerCapture(e.pointerId)
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
@@ -1647,9 +1751,17 @@ function boot() {
   canvas.onpointerup = (e) => {
     if (!drag || e.pointerId !== drag.id) return
     const tap =
-      !drag.moved && e.button === 0 && (shooting || e.pointerType === 'mouse')
+      !drag.moved &&
+      e.button === 0 &&
+      (shooting || vista?.draw || e.pointerType === 'mouse')
     drag = null
     if (shooting && tap) $('finder').classList.toggle('clear')
+    else if (tap && vista?.draw)
+      cast(
+        spell,
+        (2 * e.clientX) / innerWidth - 1,
+        1 - (2 * e.clientY) / innerHeight,
+      )
     else if (tap && !locked() && !shooting) toggleMouse()
   }
   canvas.onlostpointercapture = (e) => {
@@ -2051,7 +2163,10 @@ function boot() {
         third,
         mode === 1 || (mode === 0 && dpr < 0.84),
         watching,
+        state,
+        reducedMotion.matches,
       )
+      if (enabled) vista.listen(sound, v, state)
       return
     }
     hero.root.visible = hero.shadow.visible = portrait
@@ -2108,13 +2223,19 @@ function boot() {
             axis('KeyW', 'ArrowUp') - axis('KeyS', 'ArrowDown') - stick.z
           const turn =
             axis('KeyD', 'ArrowRight') - axis('KeyA', 'ArrowLeft') + stick.x
-          yaw += row(
-            visitor,
-            watching ? 0 : forward,
-            watching ? 0 : turn,
-            dt,
-            reducedMotion.matches,
-          )
+          if (visitor.ashore) {
+            const { dx, dz } = direction()
+            walkIsland(visitor, watching ? 0 : dx, watching ? 0 : dz, dt)
+            vista.avoid(visitor)
+          } else
+            yaw += row(
+              visitor,
+              watching ? 0 : forward,
+              watching ? 0 : turn,
+              dt,
+              reducedMotion.matches,
+            )
+          pierLabel()
         } else {
           const { dx, dz } = direction()
           moveVisitor(visitor, id, dx, dz, dt)

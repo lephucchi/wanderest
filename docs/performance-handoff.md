@@ -1,5 +1,7 @@
 # Wanderest · Bàn giao tối ưu trải nghiệm đi cảnh
 
+Bản Đảo Chuông trên nhánh `feature/mirrorlake-tempest` nối tiếp PR #7. Xem [thời tiết, âm thanh, phép và kiểm thử trên hồ](mirrorlake-tempest.md).
+
 Bản Mirrorlake nối tiếp PR #6 trên nhánh `feature/mirrorlake`. Xem [cách kiểm tra thuyền, phản chiếu và số đo](mirrorlake.md).
 
 Cập nhật trên nhánh `feature/wind-trails` nối tiếp PR #5. Xem [hai vùng mới, cách kiểm thử và các giới hạn về FPS](wind-trails.md).

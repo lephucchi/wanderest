@@ -1,3 +1,7 @@
+import { garden } from './island-art.js'
+import { lakeEffects } from './lake-effects.js'
+import { berth, surfaceY } from './islet.js'
+import { soundscape } from './lake-audio.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -160,8 +164,12 @@ function shores(scene, shared) {
       g,
       new T.ShaderMaterial({
         side: T.DoubleSide,
-        vertexShader: `attribute vec3 tint; varying vec3 shade;
-    void main(){shade=tint;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+        uniforms: shared,
+        vertexShader: `attribute vec3 tint; varying vec3 shade;uniform float dawn,rain;
+    void main(){
+      float mist=clamp((dawn*.88+rain*.62)*smoothstep(4.,70.,distance(cameraPosition,position))*exp(-.066*position.y),0.,.92);
+      shade=mix(tint,vec3(.81,.84,.89)-rain*.26,mist);
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
         fragmentShader: `varying vec3 shade; void main(){gl_FragColor=vec4(shade,1.);}`,
       }),
     ),
@@ -178,7 +186,7 @@ function dusk(scene, uniforms) {
       depthWrite: false,
       vertexShader: `varying vec3 ray;
     void main(){ray=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec3 ray; uniform sampler2D noiseMap; uniform float time;
+      fragmentShader: `varying vec3 ray; uniform sampler2D noiseMap; uniform float time,dawn,rain,resonance;uniform vec3 flare;
     void main(){
       vec3 n=normalize(ray); float y=max(0.,n.y);
       float d=length(n-normalize(vec3(-.118,.142,-1.)));
@@ -193,6 +201,18 @@ function dusk(scene, uniforms) {
       c=mix(c,lit,smoothstep(.39,.56,f)*smoothstep(.025,.18,y));
       c+=vec3(1.,.65,.25)*(.53*exp(-d*3.)+.47*exp(-d*10.));
       c=mix(c,vec3(1.,1.,.82),1.-smoothstep(.046,.049,d));
+      vec3 morning=mix(vec3(1.,.86,.74),vec3(.23,.58,.78),smoothstep(.0,.52,y));
+      morning=mix(morning,vec3(.88,.87,.93)+edge*.18,smoothstep(.39,.58,f)*smoothstep(.03,.3,y));
+      morning+=vec3(.37,.17,.085)*exp(-d*4.);
+      morning=mix(morning,vec3(1.,1.,.94),1.-smoothstep(.039,.044,d));
+      c=mix(c,morning,dawn);
+      c=mix(c,mix(vec3(.61,.66,.71),vec3(.12,.16,.28),smoothstep(.0,.54,y)+.4*(f-.4)),rain*.83);
+      if(resonance>.001){
+        float arc=y-.28-.09*sin(n.x*6.+n.z*5.+time*.51)-.035*cos(18.*n.x-time*.63);
+        float bands=texture2D(noiseMap,vec2(n.x*4.+n.z*2.+time*.09,y*.38)).r;
+        vec3 aura=mix(flare,vec3(.11,.89,.95),smoothstep(.0,.27,arc));
+        c+=aura*exp(-abs(arc)*6.5)*smoothstep(-.082,.02,arc)*resonance*(.12+bands*2.1);
+      }
       gl_FragColor=vec4(c,1.);
     }`,
     }),
@@ -301,7 +321,8 @@ function surface(scene, shared) {
       void main(){pos=position;lookup=project*vec4(position,1.);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `uniform sampler2D reflection, noiseMap;uniform float time;
-      uniform vec3 origin,trail;varying vec3 pos;varying vec4 lookup;
+      uniform vec3 origin,trail,flare;uniform vec4 impact;uniform float rain,dawn,hullShadow;
+      varying vec3 pos;varying vec4 lookup;
       void main(){
         vec3 eye=normalize(cameraPosition-pos);
         vec2 uv=lookup.xy/lookup.w*.5+.5;
@@ -311,6 +332,20 @@ function surface(scene, shared) {
         vec2 v=p-origin.xz; float along=dot(v,trail.xy), side=abs(dot(v,vec2(trail.y,-trail.x)));
         float wake=max(0.,1.-abs(side-.83-.21*along)*3.5)*smoothstep(-1.,2.,along)*(1.-smoothstep(2.,10.,along))*trail.z;
         float ripple=(a+b-.91)*.058+wake*.035*sin(along*12.-time*8.);
+        float rings=0.;
+        if(rain>.01){
+          vec2 q=p*1.75;
+          vec3 hash=fract(floor(q).xyx*vec3(.1031,.103,.0973));
+          hash+=dot(hash,hash.yzx+33.33);
+          float seed=fract((hash.x+hash.y)*hash.z);
+          float phase=fract(time*1.65+seed);
+          float dist=length(fract(q)-.5+.26*(hash.xy-floor(hash.xy)-.5))-phase*.345;
+          rings=(1.-smoothstep(.0,.058,abs(dist)))*(1.-phase)*(1.-smoothstep(3.,19.,distance(pos,cameraPosition)));
+          ripple+=rain*((b-.45)*.052+rings*.027);
+        }
+        float delta=length(p-impact.xy);
+        float magic=impact.z<1.7?(1.-smoothstep(.01,.4,abs(delta-4.*impact.z)))*(1.-smoothstep(.12,1.7,impact.z)):0.;
+        ripple+=magic*.08;
         uv+=vec2((b-.45)*.014,ripple)*(.32+.68*min(1.,eye.y*7.));
         vec3 sky=texture2D(reflection,clamp(uv,.001,.999)).rgb;
         float fresnel=1.-smoothstep(.02,1.,eye.y);
@@ -319,7 +354,12 @@ function surface(scene, shared) {
         float line=max(0.,1.-abs(eye.x-.116+(b-.47)*.19)*9.);
         float glint=line*line*smoothstep(.49,.65,a+.19*b)*smoothstep(.0,.08,eye.y)*fresnel;
         col+=vec3(1.,.62,.23)*glint*.76+vec3(.37,.27,.18)*wake*smoothstep(.28,.59,b)*(.4+.46*sin(along*8.-time*5.+a*15.));
-        float shade=1.-smoothstep(.65,1.35,length(vec2(side,along*.46)));
+        col+=vec3(.5,.64,.75)*rings*rain*.57;
+        float haze=(dawn*.62+rain*.39)*smoothstep(5.,48.,distance(pos,cameraPosition));
+        col=mix(col,vec3(.84,.86,.91)-rain*.28,haze);
+        if(impact.w==1.)col=mix(col,vec3(.38,.87,1.),.79*(1.-smoothstep(2.7,3.5,delta))*(1.-smoothstep(.8,3.,impact.z)));
+        col+=magic*flare;
+        float shade=hullShadow*(1.-smoothstep(.65,1.35,length(vec2(side,along*.46))));
         gl_FragColor=vec4(col*(1.-shade*abs(trail.z+1.)*.16),1.);
       }`,
     }),
@@ -329,8 +369,10 @@ function surface(scene, shared) {
     prev = new T.Matrix4(),
     previousPosition = new T.Vector3(),
     previousRotation = new T.Quaternion()
-  let last = -Infinity
+  let last = -Infinity,
+    weather = -1
   function reflect(renderer, cam, sky, boat, hero, v, clock, photo, low) {
+    shared.hullShadow.value = boat.visible ? 1 : 0
     origin.set(v.x, 0, v.z)
     trail.set(
       Math.sin(v.heading),
@@ -345,7 +387,10 @@ function surface(scene, shared) {
     const height = Math.max(1, Math.round(width / Math.max(0.7, cam.aspect)))
     cam.updateMatrixWorld()
     // Overscan lets the previous projection remain valid through small turns.
+    const palette =
+      shared.rain.value + 2 * shared.dawn.value + 4 * +hero.visible
     if (
+      weather === palette &&
       width === target.width &&
       height === target.height &&
       prev.equals(cam.projectionMatrix) &&
@@ -356,6 +401,7 @@ function surface(scene, shared) {
     )
       return
     last = clock
+    weather = palette
     prev.copy(cam.projectionMatrix)
     target.setSize(width, height)
     previousPosition.copy(cam.position)
@@ -373,7 +419,7 @@ function surface(scene, shared) {
     const before = renderer.getRenderTarget(),
       show = boat.visible,
       person = hero.visible
-    boat.visible = person
+    boat.visible = person || !!v.moored
     hero.visible = person && photo
     water.visible = false
     sky.position.copy(mirror.position)
@@ -394,7 +440,22 @@ function surface(scene, shared) {
 }
 export function mirrorlake(noise) {
   const scene = new T.Scene()
-  const shared = { time: { value: 0 }, noiseMap: { value: noise } }
+  const shared = {
+    time: { value: 0 },
+    noiseMap: { value: noise },
+    dawn: { value: 0 },
+    rain: { value: 0 },
+    hullShadow: { value: 1 },
+    resonance: { value: 0 },
+    impact: { value: new T.Vector4(0, 0, 10, 0) },
+    flare: { value: new T.Color() },
+  }
+  const isle = garden(scene)
+  const fx = lakeEffects(scene, shared, isle)
+  let audio,
+    mirrorTime = 0
+  const fog = new T.FogExp2(0xced8ee, 0)
+  scene.fog = fog
   const sky = dusk(scene, shared)
   const birds = shores(scene, shared)
   const { boat, oars } = skiff(scene)
@@ -404,6 +465,25 @@ export function mirrorlake(noise) {
   scene.add(light, new T.HemisphereLight(0xffe0ca, 0x846da9, 1.48))
   return {
     scene,
+    avoid: isle.avoid,
+    cast(cam, kind, x, y) {
+      const hit = fx.cast(cam, kind, x, y)
+      if (hit === 'chime') shared.resonance.value = 1
+      if (hit) audio?.cast(kind, hit === 'chime')
+      return hit
+    },
+    quiet() {
+      audio?.quiet()
+    },
+    listen(ctx, v, settings) {
+      if (!ctx) {
+        audio?.dispose()
+        audio = null
+        return
+      }
+      audio ??= soundscape(ctx)
+      audio.update(v, settings.dawn, settings.rain)
+    },
     draw(
       renderer,
       cam,
@@ -417,7 +497,20 @@ export function mirrorlake(noise) {
       third,
       low,
       watching,
+      settings,
+      calm,
     ) {
+      const dawn = +settings.dawn,
+        wet = +settings.rain
+      shared.dawn.value = dawn
+      shared.rain.value = wet
+      fog.density = 0.024 * dawn + 0.018 * wet
+      fog.color.set(wet ? 0x8292ab : 0xede1dc)
+      light.color.set(wet ? 0xb1c6f1 : dawn ? 0xffe3c5 : 0xffba7c)
+      light.intensity = wet ? 1.2 : 2.65
+      shared.resonance.value = Math.max(0, shared.resonance.value - dt * 0.072)
+      fx.update(dt, low, calm, renderer.domElement.height)
+      mirrorTime += dt
       const flight = clock * 0.034 + 0.28
       birds.position.set(
         Math.sin(flight) * 36,
@@ -426,12 +519,21 @@ export function mirrorlake(noise) {
       )
       birds.rotation.y = -flight
       const bob = 0.024 * Math.sin(clock * 1.5)
-      const show = !photo || third
+      const show = v.ashore || !photo || third
+      const hull = v.ashore
+        ? {
+            ...berth,
+            moored: true,
+            heading: Math.PI - Math.atan2(0.6, 0.8),
+            vx: 0,
+            vz: 0,
+          }
+        : v
       boat.visible = show
-      boat.position.set(v.x, bob, v.z)
+      boat.position.set(hull.x, bob, hull.z)
       boat.rotation.set(
         0.009 * Math.sin(clock * 1.9),
-        v.heading,
+        hull.heading,
         0.015 * Math.sin(clock * 1.24),
         'YXZ',
       )
@@ -448,7 +550,8 @@ export function mirrorlake(noise) {
       }
       hero.root.visible = third
       hero.shadow.visible = false
-      if (third) {
+      if (v.ashore && third) hero.pose(clock, dt, v, yaw + Math.PI)
+      else if (third) {
         hero.pose(
           clock,
           dt,
@@ -477,16 +580,45 @@ export function mirrorlake(noise) {
         v.z + d * Math.cos(turn) * (third ? Math.cos(angle) : 1),
       )
       cam.rotation.set(-angle, yaw, 0, 'YXZ')
+      if (v.ashore) {
+        const dist = third ? 3.25 : 0,
+          tilt = third ? angle : pitch
+        const x = v.x + dist * Math.sin(yaw) * Math.cos(tilt),
+          z = v.z + dist * Math.cos(yaw) * Math.cos(tilt)
+        cam.position.set(
+          x,
+          Math.max(
+            surfaceY(x, z) + 0.38,
+            v.y + (third ? 1.17 : 1.56) + dist * Math.sin(tilt),
+          ),
+          z,
+        )
+        cam.rotation.set(-tilt, yaw, 0, 'YXZ')
+      }
       sky.position.copy(cam.position)
       shared.time.value = clock
-      water.reflect(renderer, cam, sky, boat, hero.root, v, clock, photo, low)
+      fx.effects.visible = false
+      water.reflect(
+        renderer,
+        cam,
+        sky,
+        boat,
+        hero.root,
+        hull,
+        mirrorTime,
+        photo,
+        low,
+      )
+      fx.effects.visible = true
       renderer.render(scene, cam)
     },
     dispose() {
+      audio?.dispose()
       water.dispose()
       const materials = new Set()
       scene.traverse((o) => {
-        if (o.isMesh) {
+        if (o.isInstancedMesh) o.dispose()
+        if (o.geometry) {
           o.geometry.dispose()
           materials.add(o.material)
         }
