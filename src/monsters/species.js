@@ -4,7 +4,7 @@ export const dens = [
     x: 14,
     z: -4,
     label: 'Nanh Sương',
-    hp: 4,
+    hp: 7,
     range: 1.65,
     damage: 24,
     wind: 0.88,

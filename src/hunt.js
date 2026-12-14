@@ -21,6 +21,8 @@ export function encounter(index) {
         targetZ: den.z,
         heading: -Math.PI / 2,
         sleep: 0,
+        away: 0,
+        balance: 4,
         stage: 1,
         turn: 1,
         sense: 0,
@@ -43,7 +45,14 @@ function facing(p, m, yaw) {
   )
 }
 export function attack(m, p, yaw, swing, pitch = 0) {
-  if (!m || m.hp <= 0 || !reaches(p, m, yaw, pitch)) return 0
+  if (
+    !m ||
+    m.hp <= 0 ||
+    m.phase === 'retreat' ||
+    p.x < 9.1 ||
+    !reaches(p, m, yaw, pitch)
+  )
+    return 0
   if (m.index === 1 && !m.open) return 0
   if (m.index === 3 && !swing?.heavy && !swing?.counter && !m.open) return 0
   const exposed = m.phase === 'recover' || m.phase === 'stagger'
@@ -58,8 +67,14 @@ export function attack(m, p, yaw, swing, pitch = 0) {
     m.range = 2.65
     m.speed = 3.25
     enter(m, 'stagger', 0.64)
-  } else if (swing?.heavy && m.index !== 1 && !exposed)
-    enter(m, 'stagger', 0.55)
+  } else if (m.index !== 1 && !exposed) {
+    m.balance -= swing?.heavy ? 3 : 1
+    if (m.balance <= 0) {
+      m.balance = 4
+      m.open = true
+      enter(m, 'stagger', 0.86)
+    }
+  }
   return damage
 }
 function move(m, x, z, step) {
@@ -92,6 +107,25 @@ export function tick(m, p, dt, guard, yaw, hunting = false, f) {
   const den = dens[m.index],
     home = distance(p, den)
   m.hit = Math.max(0, m.hit - dt)
+  // One backward roll from the eastern landing can cross the bank boundary.
+  // Keep the encounter alive briefly, without chasing or striking on the bridge.
+  if (p.x < 9.1 && p.x >= 6.5 && engaged(m) && (m.away += dt) < 3) {
+    if (m.phase === 'wind') {
+      m.timer -= dt
+      if (m.timer <= 0) {
+        m.open = true
+        enter(m, 'recover', 1.32)
+      }
+    } else if (m.phase === 'recover' || m.phase === 'stagger') {
+      m.timer -= dt
+      if (m.timer <= 0) {
+        m.open = false
+        enter(m, 'chase')
+      }
+    }
+    return 0
+  }
+  m.away = 0
   if (p.x < 9.1) {
     if (m.phase !== 'idle' || m.hp < m.max) Object.assign(m, encounter(m.index))
     return 0

@@ -15,6 +15,9 @@ export function fighter() {
     parry: 0,
     lock: 0,
     shake: 0,
+    freeze: 0,
+    practice: 0,
+    variant: 0,
     swing: null,
     blocking: false,
   }
@@ -40,6 +43,7 @@ export function begin(f, heavy = false) {
   f.parry = 0
   f.combo = heavy || counter ? 0 : (f.combo % 2) + 1
   f.chain = 1.14
+  f.variant = counter ? 4 : heavy ? 3 : f.combo
   const duration = counter ? 0.36 : heavy ? 0.78 : 0.43
   return (f.swing = {
     heavy,
