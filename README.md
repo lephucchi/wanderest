@@ -16,7 +16,7 @@ Nhấp vào cảnh để điều khiển chuột, dùng **WASD** để di chuy�
 
 Nhấn **G** ngay từ đầu hoặc chọn cuộc săn trên bản đồ **M**. Đi theo dấu vàng qua cầu. Bạn không cần hoàn thành vụ bí trước. Dùng **Q** hoặc chuột trái khi đã khóa chuột để tấn công trong tầm gần. Khi thấy thanh báo đỏ, chạy khỏi vòng, nhảy đúng lúc hoặc nhìn về phía quái và giữ chuột phải để đỡ.
 
-1. **Nanh Sương** đuổi theo người chơi và đánh vào vị trí đã báo trước. Phản công lúc nó cúi xuống gây sát thương gấp đôi. Thưởng 6 xu và 2 đá.
+1. **Nanh Sương** có 7 HP, đuổi theo người chơi và đánh vào vị trí đã báo trước. Phản công lúc nó cúi xuống gây sát thương gấp đôi. Thưởng 6 xu và 2 đá.
 2. **Chúa Rễ** ở phía nam bờ đông. Né hoặc đỡ thành công để mở giáp trong 1,32 giây. Đến nửa máu, Chúa Rễ khép giáp, đánh rộng hơn và rút ngắn thời gian báo đòn từ 1,06 xuống 0,74 giây. Thưởng 14 xu và 4 đá.
 
 Kiệt sức sẽ đưa bạn về vườn, giữ nguyên vật phẩm. Cuộc săn đã hoàn tất sẽ mở lại vào vụ tiếp theo. Game lưu các trận đã thắng, khi tải lại giữa trận thì cả hai bên hồi đầy máu.
@@ -29,11 +29,17 @@ Kiệt sức sẽ đưa bạn về vườn, giữ nguyên vật phẩm. Cuộc s
 
 | Thao tác | Hiệu quả |
 |---|---|
+| Tab hoặc nút Khóa | Khóa mục tiêu nhìn thấy trong 7 m. Dùng A/D để đi ngang, S lùi, giữ I để quan sát từ sau vai. Bấm Tab lần nữa để thả. |
+| P cạnh hình nộm | Tập đỡ trong 1,6 giây. Nhìn về hình nộm, nhấn chuột phải trong 0,18 giây cuối rồi Q phản công. Không mất máu khi tập. |
 | Q hoặc chuột trái | Đánh nhẹ, tốn 13 thể lực. Đòn trúng khi tay vung tới, hãy giữ mục tiêu trong tầm nhìn. |
 | T | Đánh mạnh, tốn 29 thể lực, hồi sau 1,45 giây. Nối Q → Q → T để tăng sát thương cơ bản từ 2 lên 4. |
 | X | Né theo hướng di chuyển, đứng yên sẽ né lùi. Tốn 24 thể lực, hồi sau 1,1 giây. |
 | Chuột phải | Nhìn về phía quái để đỡ. Đỡ thường tốn 19 thể lực. Bắt đầu đỡ trong 0,18 giây cuối để làm choáng rồi bấm Q phản công. |
 | V | Ăn một súp để hồi tối đa 42 HP. J cho phép nấu súp sau khi thu hoạch và luôn chừa một quả để giao dịch. |
+
+Thanh đỏ trên đầu quái là máu, thanh vàng là thăng bằng. Khi quái thường chưa sơ hở, đánh nhẹ làm giảm 1 điểm thăng bằng, đánh mạnh giảm 3. Làm mất cả 4 điểm để ngắt đòn và khiến quái choáng trong 0,86 giây. Chúa Rễ có cơ chế giáp riêng.
+
+Nếu né lùi từ bờ đông lên cầu, hãy quay lại trong 3 giây để tiếp tục trận đấu với lượng máu còn lại của quái. Đi quá giữa cầu về phía vườn sẽ kết thúc cuộc giao tranh. Khóa tự thả khi mục tiêu chết, rút lui, đổi đối thủ, bị khuất lâu hoặc cách hơn 9 m.
 
 **Bướm Tro** lùi khi bị ép sát. **Cua Chuông** có vỏ cứng, dùng T hoặc đỡ để mở vỏ. **Gai Xoáy** áp sát theo đường vòng. **Đèn Lạc** bám theo bước chân cho đến 0,42 giây cuối. Mỗi cuộc săn tự chọn thưởng 6 xu, 2 đá và 1 mảnh linh một lần mỗi vụ. Trong J có thể ghép một mảnh linh thành 3 đá để xây nhà. Hạ quái hoặc đỡ hoàn hảo tăng kinh nghiệm đấu sĩ, mỗi 2 điểm tăng 1 thể lực hồi mỗi giây khi không đỡ, tối đa 6.
 
