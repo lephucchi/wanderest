@@ -34,6 +34,7 @@ export function fresh() {
     hunt: 0,
     east: eastSave(),
     quality: 0,
+    stroll: true,
   }
 }
 export function readSave(raw) {
@@ -53,6 +54,8 @@ export function readSave(raw) {
   }
   restore(result, values)
   validateEast(result.east)
+  if (values?.stroll === undefined && result.east.contract)
+    result.stroll = false
   for (const key of ['hunt', 'quality'])
     if (![0, 1, 2].includes(result[key])) result[key] = 0
   if (

@@ -140,15 +140,32 @@ dialog.rest{transition:opacity .4s}
 #focus,#drill{position:absolute;pointer-events:auto;right:2%;bottom:84px;background:#162021e8;border:1px solid #ddb47799;color:#ffe5ad;padding:7px 12px;font-size:13px}
 @media(pointer:coarse){#focus,#drill{bottom:145px}#battle{bottom:195px}}
 @media(max-height:510px){#battle{bottom:6%;width:42vw;min-width:0;font-size:11px}#focus,#drill{bottom:48%}#enemy{font-size:11px}}
+#roam{position:absolute;top:24px;left:2.2%;display:flex;gap:8px;align-items:center}
+#roam button{display:flex;gap:8px;align-items:center;border-radius:26px;padding:9px 13px;background:#102820cc;color:#fff4d3;border-color:#fee4ac70;font-size:14px}
+#roam svg{width:19px;height:19px;color:#ffdc99}
+#roam #area{display:none}
+#ui.stroll #area{display:block;font:20px Georgia,serif;letter-spacing:.4px;margin-right:8px}
+.stroll #place,.stroll #quest,.stroll:not(.guided) #tag,.stroll #aim,.stroll #right button:not(#jump),.stroll #tools #customize,.stroll #tools #inspect,.stroll #drill{display:none}
+.stroll #left{animation:fadeHelp 9s forwards}
+@keyframes fadeHelp{0%,65%{opacity:.9}100%{opacity:0}}
+#ui:not(.stroll) #roam{top:auto;bottom:22px}
+#ui:not(.stroll) #lake{display:none}
+#ui:not(.stroll) #left{display:none}
+#ui.stroll #right{display:flex}
+@media(pointer:coarse){#ui:not(.stroll) #roam{bottom:140px}}
+@media(max-width:900px){#ui.stroll #area,#roam kbd{display:none}#roam{top:12px;gap:5px}#roam button{padding:8px 10px;font-size:13px}#ui:not(.stroll) #roam{bottom:140px}}
+@media(max-width:560px){#roam svg{display:none}#roam button{padding:8px}.stroll #tools #map{top:42px}.stroll #tools #book{top:84px}}
 </style></head>
 <body>
 <canvas id="game"></canvas><div id="veil"></div>
-<div id="ui"><div id="enemy" hidden><span id="nameplate"></span><div class="meter"><div id="enemyLife"></div></div><div class="meter" id="poise"><div id="poiseFill"></div></div></div>
+<div id="ui"><div id="roam"><span id="area"></span>
+<button id="pace" title="Đổi giữa dạo chơi và phiêu lưu"><svg viewBox="0 0 24 24"><path d="M4 20Q6 13 15 9M6 16C0 6 14 6 20 3C20 16 14 22 6 16Z"/></svg><span id="paceName">Dạo chơi</span><kbd>N</kbd></button>
+<button id="lake"><svg viewBox="0 0 24 24"><path d="M2 14H22M6 14A6 6 0 0 1 18 14M6 18H18M10 21H14M12 2V5M3 6L5 8M21 6L19 8"/></svg>Ngắm hồ<kbd>L</kbd></button></div><div id="enemy" hidden><span id="nameplate"></span><div class="meter"><div id="enemyLife"></div></div><div class="meter" id="poise"><div id="poiseFill"></div></div></div>
 <button id="focus" hidden>Tab · Khóa</button><button id="drill" hidden>P · Tập đỡ</button><div id="wound"></div><div id="battle" hidden><div id="vital"></div><div class="meter"><div id="life"></div></div><div class="meter"><div id="energy"></div></div><div id="skills"></div><div id="cue"></div><div id="wind"></div></div><div id="aim"></div>
 <div id="status" hidden><svg class="crest" viewBox="0 0 56 67"><path fill="#254c3c" d="M28 2 53 10V34Q52 49 28 64 4 49 3 34V10Z"/><path d="M28 7 48 14V34Q48 46 28 58 8 46 8 34V14Z" opacity=".5"/><path d="M28 50V23M28 30Q17 30 17 20 27 22 28 30ZM28 40Q15 38 15 30 24 31 28 40ZM28 30Q39 30 39 20 29 22 28 30ZM28 40Q41 38 41 30 32 31 28 40ZM28 23Q22 18 28 12 34 18 28 23Z" fill="currentColor"/></svg>
 <div class="stat"><span id="guardXP"></span>Đấu sĩ<div class="track"><div id="orange"></div></div><span id="farmXP"></span>Nông dân<div class="track"><div id="green"></div></div></div></div>
 <div id="place"><h2>Thung lũng Hổ Phách</h2><div class="ornament">❖ &nbsp; Mùa thu &nbsp; ❖</div></div>
-<div id="tools"><button id="customize">Nhân vật <kbd>C</kbd></button><button id="map">Bản đồ <kbd>M</kbd></button><button id="book">Sổ tay <kbd>B</kbd></button><button id="inspect" title="Giữ để chơi góc thứ ba" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3c0-6 16-6 16 0v3Z"/></svg><span>Giữ Inspect</span> <kbd>I</kbd></button>
+<div id="tools"><button id="customize">Nhân vật <kbd>C</kbd></button><button id="map">Bản đồ <kbd>M</kbd></button><button id="book">Sổ tay <kbd>B</kbd></button><button id="inspect" title="Giữ để chơi góc thứ ba" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3c0-6 16-6 16 0v3Z"/></svg><span>Góc nhìn</span> <kbd>I</kbd></button>
 <button id="audio" aria-label="Âm thanh" title="Âm thanh"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="wave" d="M16 10L21 15M16 15L21 10"/></svg></button>
 <button id="camera" aria-label="Đặt lại góc nhìn" title="Góc nhìn mặc định (R)"><svg viewBox="0 0 24 24"><path d="M3 8H7L9 5H15L17 8H21V19H3Z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
 <button id="settings" aria-label="Tùy chỉnh" title="Tùy chỉnh (Esc)"><svg viewBox="0 0 24 24"><path d="M4 6H9M13 6H20M4 12H14M18 12H20M4 18H6M10 18H20"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button></div>

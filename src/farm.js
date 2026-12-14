@@ -21,8 +21,13 @@ export function startFarm() {
 export function duration(f) {
   return f.kind === 'Hổ phách' ? 72 : 43
 }
-export function advance(f, dt) {
+export function advance(f, dt, stroll = false) {
   if (f.phase !== 'grow') return
+  if (stroll) {
+    f.age = Math.min(duration(f), f.age + dt)
+    if (f.age >= duration(f)) f.phase = 'ripe'
+    return
+  }
   if (f.quest === 2 || f.water / 1.65 >= duration(f) - f.age)
     dt = Math.min(dt, duration(f) - f.age)
   if (f.quest === 2) f.water = 100

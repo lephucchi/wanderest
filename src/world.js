@@ -1,3 +1,4 @@
+import { sparseIndex, groundIndex } from './scenery.js'
 import { valley } from './valley.js'
 import { stonework, oldWall, roofTiles } from './surfaces.js'
 import { river } from './river.js'
@@ -110,7 +111,8 @@ export function world(scene, renderer) {
   const main = new Batch(scene),
     back = new Batch(scene),
     plants = new Batch(scene),
-    details = new Batch(scene)
+    details = new Batch(scene),
+    gravel = new Batch(scene)
   scene.userData.renderWater = river(scene, renderer)
   for (let i = 0; i < 85; i++) {
     const z = range(-18, 14),
@@ -401,7 +403,7 @@ export function world(scene, renderer) {
       continue
     if (trail(x, z) < range(0.85, 1.64)) {
       if (i % 6 === 0)
-        details.ball(
+        gravel.ball(
           pick([0xa07a53, 0xe6bc84, 0xa99776]),
           x,
           y,
@@ -620,8 +622,34 @@ export function world(scene, renderer) {
   }
   main.finish()
   details.finish()
+  const stones = gravel.finish(false)
   back.finish(false)
   const grass = plants.finish(false)
+  // Swap index buffers only on a quality change. Keep all vertices and UVs.
+  const levels = []
+  const fine = terrain.index
+  const coarse = new T.Uint16BufferAttribute(groundIndex(124, 128), 1)
+  levels.push((low) => terrain.setIndex(low ? coarse : fine))
+  function thin(mesh, unit, stride) {
+    const full = mesh.geometry.index
+    const light = new T.BufferAttribute(
+      new full.array.constructor(sparseIndex(full.array, unit, stride)),
+      1,
+    )
+    levels.push((low) => mesh.geometry.setIndex(low ? light : full))
+  }
+  for (const { obj } of scene.userData.crowns)
+    for (const mesh of obj.children)
+      if (mesh.material.userData.card) thin(mesh, 6, 2)
+  for (const mesh of grass.children)
+    if (!mesh.material.userData.card) {
+      const blade = mesh.material.side === T.DoubleSide
+      thin(mesh, blade ? 3 : 60, blade ? 4 : 2)
+    }
+  scene.userData.setDetail = (low) => {
+    stones.visible = !low
+    for (const set of levels) set(low)
+  }
   // Wind displacement is evaluated on the GPU for the batched grass and wheat.
   const wind = { value: 0 }
   for (const part of grass.children) {

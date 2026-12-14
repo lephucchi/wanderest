@@ -1,3 +1,4 @@
+import { budget, locationName } from './scenery.js'
 import {
   fresh,
   readSave,
@@ -73,9 +74,9 @@ function boot() {
   }
   const f = state.farm
   const tickWorld = world(scene, renderer),
-    hands = equipment(),
     landscape = region(scene, state),
     an = person(scene, true)
+  let hands
   let hero = person(scene, false, state.style)
   const p = body(state.x, state.z),
     npc = body(...villager)
@@ -106,7 +107,7 @@ function boot() {
     health = 100
   const paintMonster = mask(scene)
   let mode = state.quality,
-    dpr = 1,
+    dpr = mode === 0 ? 0.8 : 1,
     sound = null,
     enabled = false
   const keys = new Set(),
@@ -157,7 +158,9 @@ function boot() {
   }
   function resize() {
     shadowQuality()
-    const pixels = [1440000, 810000, 3600000][mode]
+    const low = mode === 1 || (mode === 0 && dpr < 0.84)
+    scene.userData.setDetail(low)
+    const pixels = [1152000, 409600, 3600000][mode]
     const scale =
       Math.min(
         devicePixelRatio,
@@ -285,6 +288,11 @@ function boot() {
   }
   function objective() {
     if (tracking) return [tracking, pending?.label || spots[tracking].label]
+    if (state.stroll && f.phase === 'grow')
+      return [
+        'garden',
+        'Bí chín sau ' + Math.ceil(duration(f) - f.age) + ' giây',
+      ]
     return next(f)
   }
   function journey(key) {
@@ -445,7 +453,7 @@ function boot() {
       tasks.push([
         'Nghỉ và chăm vườn · 20 giây',
         () => {
-          advance(f, 20)
+          advance(f, 20, state.stroll)
           persist()
           update()
           toast('Đã nghỉ · Vườn trôi qua 20 giây')
@@ -461,7 +469,9 @@ function boot() {
         ' đá. ' +
         (cost
           ? 'Làm từng phần rồi nhấn H để xây tiếp.'
-          : 'Nghỉ giúp cây lớn nhanh. Rào và nước vẫn tiêu hao.'),
+          : state.stroll
+            ? 'Nghỉ giúp cây lớn nhanh.'
+            : 'Nghỉ giúp cây lớn nhanh. Rào và nước vẫn tiêu hao.'),
       tasks,
     )
   }
@@ -471,6 +481,32 @@ function boot() {
       journey('plot')
     }
   }
+  function setStroll(value) {
+    if (value === state.stroll) return
+    keys.delete('mouseGuard')
+    keys.delete('block')
+    state.stroll = value
+    tracking = pending = focus.target = null
+    Object.assign(combat, fighter())
+    monster = current()
+    if (monster) setDen()
+    persist()
+    update()
+  }
+  function switchPace() {
+    if (job || dialog.open) return
+    setStroll(!state.stroll)
+    toast(
+      state.stroll
+        ? 'Dạo chơi · Vườn tự lớn, quái nghỉ chân'
+        : 'Phiêu lưu · Chăm vườn và săn quái',
+    )
+  }
+  function lake() {
+    if (!dialog.open && !job && !engaged(monster)) chooseRest(false)
+  }
+  $('pace').onclick = switchPace
+  $('lake').onclick = lake
   $('map').onclick = atlas
   let preview = null
   function chooseRest(end) {
@@ -527,6 +563,30 @@ function boot() {
           () => {
             leave()
             restView(night ? 'sunset' : 'stars', end)
+          },
+        ],
+        [
+          'Lưu bưu thiếp',
+          () => {
+            dialog.showModal()
+            // Render the still at screen resolution even when motion is downscaled.
+            renderer.setDrawingBufferSize(
+              innerWidth,
+              innerHeight,
+              Math.min(
+                devicePixelRatio,
+                Math.sqrt(2073600 / (innerWidth * innerHeight)),
+              ),
+            )
+            try {
+              vista.draw(0)
+              const link = document.createElement('a')
+              link.download = 'Wanderest-' + when + '.jpg'
+              link.href = canvas.toDataURL('image/jpeg', 0.94)
+              link.click()
+            } finally {
+              resize()
+            }
           },
         ],
         [end ? 'Bắt đầu vụ ' + f.season : 'Về vườn', finish],
@@ -661,7 +721,7 @@ function boot() {
   function settings() {
     modal(
       'Wanderest',
-      'WASD di chuyển · Shift chạy · E tương tác gần. M chọn điểm đến, tự đi theo dấu vàng. Qua cầu phía đông săn quái. Tab khóa mục tiêu, Q đánh nhẹ, T đánh mạnh, X né, chuột phải đỡ, P tập đỡ ở hình nộm. J xem nhiệm vụ bờ đông, V ăn súp. F thả chuột, I giữ để xem nhân vật, B sổ tay.',
+      'N đổi Dạo chơi / Phiêu lưu · L ngắm hồ và lưu bưu thiếp. Dạo chơi cho vườn tự lớn, không bị tấn công. G bắt đầu phiêu lưu. WASD di chuyển · Shift chạy · E tương tác gần. M chọn điểm đến, tự đi theo dấu vàng. Qua cầu phía đông săn quái. Tab khóa mục tiêu, Q đánh nhẹ, T đánh mạnh, X né, chuột phải đỡ, P tập đỡ ở hình nộm. J xem nhiệm vụ bờ đông, V ăn súp. F thả chuột, I giữ để xem nhân vật, B sổ tay.',
       [
         ['Tiếp tục'],
         [
@@ -690,6 +750,13 @@ function boot() {
   $('settings').onclick = settings
   function update() {
     const [, hint] = objective()
+    $('ui').classList.toggle('stroll', state.stroll)
+    $('ui').classList.toggle('guided', !!tracking)
+    const name = locationName(p)
+    if ($('area').textContent !== name) $('area').textContent = name
+    const paceLabel = state.stroll ? 'Dạo chơi' : 'Phiêu lưu'
+    if ($('paceName').textContent !== paceLabel)
+      $('paceName').textContent = paceLabel
     $('guardXP').textContent = f.trained + east.xp + ' / 15'
     $('farmXP').textContent = f.xp + ' XP'
     $('orange').style.width = ((f.trained + east.xp) / 15) * 100 + '%'
@@ -723,7 +790,7 @@ function boot() {
       if (state.hunt === 2) {
         state.hunt = 0
         monster = current()
-        setDen()
+        if (monster) setDen()
       }
       state.rest = 'choose'
       update()
@@ -760,6 +827,7 @@ function boot() {
   }
   function trackHunt() {
     if (!monster) return
+    setStroll(false)
     setDen()
     tracking = 'hunt'
     pending = null
@@ -830,7 +898,9 @@ function boot() {
     if (f.phase === 'seed') {
       modal(
         'Chọn giống',
-        'Một lần tưới giữ ẩm khoảng 60 giây. Bí hổ phách cần tưới thêm hoặc sửa guồng nước.',
+        state.stroll
+          ? 'Chọn giống rồi đi ngắm cảnh. Vườn tự lớn, không cần tưới hay dựng rào.'
+          : 'Một lần tưới giữ ẩm khoảng 60 giây. Bí hổ phách cần tưới thêm hoặc sửa guồng nước.',
         [
           ['Bí mật · 43 giây · 2 xu/quả', () => apply('early')],
           ['Hổ phách · 72 giây · 4 xu/quả', () => apply('amber')],
@@ -840,6 +910,8 @@ function boot() {
     }
     if (f.phase === 'soil') apply('soil')
     else if (f.phase === 'ripe') apply('harvest')
+    else if (state.stroll && f.phase === 'grow')
+      toast('Bí đang lớn · Còn ' + Math.ceil(duration(f) - f.age) + ' giây')
     else if (f.water <= 0) apply('water')
     else if (!f.fence) apply('build')
     else if (f.fence < 35) apply('fix')
@@ -883,6 +955,12 @@ function boot() {
     }
     if (sites[key]) return eastMenu.inspect(key)
     if (key === 'practice') {
+      if (state.stroll)
+        return modal(
+          'Sân tập',
+          'Chuyển sang Phiêu lưu để luyện tập và chăm vườn thủ công?',
+          [['Phiêu lưu', switchPace], ['Đi tiếp']],
+        )
       strike()
       return
     }
@@ -899,7 +977,7 @@ function boot() {
   function nearby() {
     if (p.x > 9)
       for (const id of eastKeys) if (dist(p, sites[id]) <= 1.65) return id
-    const key = next(f)[0]
+    const key = state.stroll && f.phase === 'grow' ? 'garden' : next(f)[0]
     if (dist(p, spots[key]) <= 1.65) return key
     const ids = ['garden', 'wood', 'practice', 'plot', 'quarry']
     if (f.quest < 2) ids.push(f.quest ? 'mill' : 'gear')
@@ -927,10 +1005,12 @@ function boot() {
     ]
     const garden = (label, key) =>
       jobs.push([label, () => visit('garden', () => apply(key), label)])
-    if (f.fence > 0 && f.fence < 99) garden('Sửa rào · 1 gỗ / +55%', 'fix')
-    if (!f.fence) garden('Dựng rào · 3 gỗ', 'build')
+    if (!state.stroll && f.fence > 0 && f.fence < 99)
+      garden('Sửa rào · 1 gỗ / +55%', 'fix')
+    if (!state.stroll && !f.fence) garden('Dựng rào · 3 gỗ', 'build')
     if (f.fence && !f.reinforced) garden('Gia cố lâu bền · 5 xu', 'upgrade')
-    if (f.phase === 'grow' && f.water < 99) garden('Tưới thêm', 'water')
+    if (!state.stroll && f.phase === 'grow' && f.water < 99)
+      garden('Tưới thêm', 'water')
     for (const [id, label] of [
       ['wood', 'Nhặt gỗ khô'],
       [
@@ -956,14 +1036,16 @@ function boot() {
         (f.quest === 2
           ? 'Đã mở tưới tự động. '
           : 'Sửa guồng để tưới tự động. ') +
-        'Mất 1 quả mỗi 13 giây vườn thiếu rào, tối đa 3 quả. ' +
+        (state.stroll
+          ? 'Dạo chơi · Vườn tự lớn, không mất quả. '
+          : 'Mất 1 quả mỗi 13 giây vườn thiếu rào, tối đa 3 quả. ') +
         (f.loss ? 'Đã mất ' + f.loss + ' quả.' : ''),
       [...jobs, ['Quay lại']],
     )
   }
   $('book').onclick = journal
   function aimTarget() {
-    if (dialog.open) return
+    if (dialog.open || state.stroll) return
     const previous = focus.target
     if (toggleFocus(focus, monster, p)) guideYaw = null
     else if (!previous) toast('Cần nhìn thấy quái trong phạm vi 7 m')
@@ -971,6 +1053,7 @@ function boot() {
   function practice() {
     if (dialog.open || job || combat.practice) return
     if (!nearDummy(p)) return toast('Hãy đến cạnh hình nộm ở sân tập')
+    setStroll(false)
     combat.practice = 1.6
     face(...spots.practice.aim, 0.14)
     note(440, 0.08)
@@ -979,6 +1062,7 @@ function boot() {
   $('drill').onclick = practice
   function strike(heavy = false) {
     if (job || !p.grounded || dialog.open) return
+    if (state.stroll) return
     const swing = begin(combat, heavy)
     if (!swing) return
     play('strike', swing.duration)
@@ -1026,7 +1110,7 @@ function boot() {
     }
   }
   function evade() {
-    if (job || dialog.open || !p.grounded) return
+    if (state.stroll || job || dialog.open || !p.grounded) return
     const { dx, dz } = direction()
     if (dodge(combat, dx, dz, yaw)) note(190, 0.09)
   }
@@ -1078,6 +1162,9 @@ function boot() {
       if (!e.repeat) aimTarget()
       return
     }
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (!e.repeat && e.code === 'KeyL') return lake()
+    if (!e.repeat && e.code === 'KeyN') return switchPace()
     if (e.code === 'KeyP' && !e.repeat) practice()
     if (e.code === 'KeyG' && !e.repeat) trackHunt()
     if (e.code === 'KeyI') {
@@ -1173,10 +1260,10 @@ function boot() {
   }
   canvas.oncontextmenu = (e) => e.preventDefault()
   canvas.onmousedown = (e) => {
-    if (e.button === 2) {
+    if (e.button === 2 && !state.stroll) {
       keys.add('mouseGuard')
     }
-    if (locked() && e.button === 0) strike()
+    if (!state.stroll && locked() && e.button === 0) strike()
   }
   window.addEventListener('mouseup', (e) => {
     if (e.button === 2) keys.delete('mouseGuard')
@@ -1236,7 +1323,7 @@ function boot() {
     jumpAge += dt
     const oldLoss = f.loss,
       oldPhase = f.phase
-    advance(f, dt)
+    advance(f, dt, state.stroll)
     if (oldLoss !== f.loss) toast('Rào hở · Mất 1 quả bí')
     if (oldPhase !== f.phase) {
       note(770)
@@ -1303,7 +1390,7 @@ function boot() {
     }
     steer(p, dx, dz, dt)
     integrate(p, dt)
-    if (monster) {
+    if (monster && !state.stroll) {
       const returning = monster.away > 0
       const loss = tick(
         monster,
@@ -1354,9 +1441,17 @@ function boot() {
     npcTurn = 0.58,
     lastHint = ''
   function draw(dt) {
-    paintMonster(monster, p, clock)
+    const visibleMonster = state.stroll ? null : monster
+    paintMonster(visibleMonster, p, clock)
     renderEast(p)
-    const fighting = battleHud(monster, combat, health, east.soup, focus, p)
+    const fighting = battleHud(
+      visibleMonster,
+      combat,
+      health,
+      east.soup,
+      focus,
+      p,
+    )
     landscape(clock)
     tickWorld(clock, growth, waterWheel.angle, f, flash)
     const gaze =
@@ -1374,7 +1469,12 @@ function boot() {
     const motion = job ? clip : jumpAge < 0.72 ? 'jump' : null
     cam.position.set(
       p.x,
-      p.y + 1.586 + 0.018 * pace * Math.sin(phase * 2) - 0.29 * bend,
+      p.y +
+        1.586 +
+        (state.stroll || reducedMotion.matches
+          ? 0
+          : 0.018 * pace * Math.sin(phase * 2)) -
+        0.29 * bend,
       p.z,
     )
     cam.rotation.set(-pitch - 0.096 * bend, yaw, 0, 'YXZ')
@@ -1490,7 +1590,7 @@ function boot() {
           {
             garden: 'Chăm vườn',
             wood: 'Nhặt gỗ',
-            practice: 'Tập ra đòn · P tập đỡ',
+            practice: state.stroll ? 'Ghé sân tập' : 'Tập ra đòn · P tập đỡ',
             quarry: 'Lấy đá',
             plot: 'Xây nhà',
             trade: 'Gặp An',
@@ -1507,8 +1607,8 @@ function boot() {
       lastDepth = clock
     }
     renderer.render(scene, cam)
-    if (!inspecting)
-      hands(
+    if (!inspecting && !state.stroll)
+      (hands ??= equipment())(
         renderer,
         dt,
         block,
@@ -1562,19 +1662,19 @@ function boot() {
       step(slice)
       acc -= slice
     }
-    draw(dt)
     frames++
     elapsed += seconds
-    if (elapsed >= 2) {
+    if (elapsed >= (fps === 0 ? 1 : 2)) {
       fps = Math.round(frames / elapsed)
       if (mode === 0 && frames > 1) {
         const old = dpr
-        if (fps < 49) dpr = Math.max(0.55, dpr * 0.84)
-        else if (fps > 57 && dpr < 1) dpr = Math.min(1, dpr + 0.05)
+        dpr = budget(mode, dpr, fps)
         if (old !== dpr) resize()
       }
       frames = elapsed = 0
     }
+    // Resizing clears the buffer, so render after any resolution change.
+    draw(dt)
   }
   if (saveWarning) $('storage').textContent = 'Không đọc được tiến trình'
   update()
