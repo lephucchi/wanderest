@@ -1,3 +1,4 @@
+import { eastSave, validateEast } from './adventure/east.js'
 import { startFarm, spots } from './farm.js'
 export const saveKey = 'nha-cuoi-suoi:v1'
 export const sites = {
@@ -31,6 +32,7 @@ export function fresh() {
     roof: 0,
     rest: '',
     hunt: 0,
+    east: eastSave(),
     quality: 0,
   }
 }
@@ -50,6 +52,7 @@ export function readSave(raw) {
     }
   }
   restore(result, values)
+  validateEast(result.east)
   for (const key of ['hunt', 'quality'])
     if (![0, 1, 2].includes(result[key])) result[key] = 0
   if (

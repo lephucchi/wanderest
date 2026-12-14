@@ -1,3 +1,4 @@
+import { spirit } from './monsters/models.js'
 import * as T from 'three'
 import { Batch, glow, shade } from './art.js'
 import { ground } from './physics.js'
@@ -139,9 +140,34 @@ export function mask(scene) {
   )
   ring.rotation.x = -Math.PI / 2
   scene.add(ring)
+  const sparks = new T.InstancedMesh(
+    new T.OctahedronGeometry(0.045),
+    new T.MeshBasicMaterial({ color: 0xffcf65 }),
+    10,
+  )
+  const matrix = new T.Matrix4()
+  sparks.frustumCulled = false
+  scene.add(sparks)
+  let active = null
   return (m, p, t) => {
-    models.forEach((model, i) => (model.visible = m?.index === i))
-    shadow.visible = !!m
+    if (m && !models[m.index]) models[m.index] = spirit(scene, m.index)
+    sparks.visible = !!m?.hit
+    if (sparks.visible) {
+      const r = (0.22 - m.hit) * 4
+      for (let i = 0; i < 10; i++) {
+        matrix.makeTranslation(
+          m.x + r * Math.sin(i * 2.4),
+          ground(m.x, m.z) + 1.2 + r * ((i % 4) - 0.8),
+          m.z + r * Math.cos(i * 2.4),
+        )
+        sparks.setMatrixAt(i, matrix)
+      }
+      sparks.instanceMatrix.needsUpdate = true
+    }
+    if (active && active !== models[m?.index]) active.visible = false
+    active = m ? models[m.index] : null
+    if (active) active.visible = (m.x - p.x) ** 2 + (m.z - p.z) ** 2 < 441
+    shadow.visible = !!m && models[m.index].visible
     ring.visible = m?.phase === 'wind'
     if (!m) return
     const root = models[m.index]
@@ -153,19 +179,22 @@ export function mask(scene) {
       m.z,
     )
     root.rotation.set(
-      m.phase === 'recover' ? 0.52 : -m.hit,
-      Math.atan2(p.x - m.x, p.z - m.z),
-      m.hit * 1.4,
+      m.phase === 'recover' || m.phase === 'stagger' ? 0.52 : -m.hit,
+      m.heading,
+      m.hit * 1.4 +
+        (m.index === 4 ? t * 3 : m.index === 2 ? 0.16 * Math.sin(t * 9) : 0),
       'YXZ',
     )
     root.scale.setScalar(
-      (0.79 + m.index * 0.23) * (1 + 0.025 * Math.sin(t * 4)),
+      (m.index === 1 ? (m.stage === 2 ? 1.16 : 1.02) : 0.79) *
+        (1 + 0.025 * Math.sin(t * 4)),
     )
     if (ring.visible) {
       const { targetX: x, targetZ: z } = m
       ring.position.set(x, ground(x, z) + 0.12, z)
       ring.rotation.y = -Math.atan((ground(x + 1, z) - ground(x - 1, z)) * 0.5)
       ring.scale.setScalar(m.range)
+      ring.material.color.setHex(m.stage === 2 ? 0xff2071 : 0xff4827)
       ring.material.opacity = 0.6 + 0.36 * Math.sin(t * 19)
     }
   }

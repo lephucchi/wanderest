@@ -1,0 +1,79 @@
+name: Wanderest CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, 'feature/**', dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wanderest-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Verify offline and web builds
+        run: |
+          test -s dist/index.html
+          cmp index.html dist/index.html
+          git diff --exit-code -- index.html
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: game
+          path: dist/index.html
+          retention-days: 3
+
+  deploy:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: game
+          path: .vercel/output/static
+      - name: Prepare static deployment
+        run: |
+          echo '{"version":3}' > .vercel/output/config.json
+          npm install --global vercel@69.1.0
+      - name: Deploy verified artifact
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          : "${VERCEL_ORG_ID:?Missing VERCEL_ORG_ID}"
+          : "${VERCEL_PROJECT_ID:?Missing VERCEL_PROJECT_ID}"
+          : "${VERCEL_TOKEN:?Set VERCEL_TOKEN in GitHub Actions secrets}"
+          flags=(--target=preview)
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            flags=(--prod)
+          fi
+          url=$(vercel deploy --prebuilt --yes "${flags[@]}" --token="$VERCEL_TOKEN" --meta "githubCommitSha=$GITHUB_SHA" --meta "githubCommitRef=$GITHUB_REF_NAME")
+          echo "[$GITHUB_SHA]($url)" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            curl --fail --silent --show-error --retry 3 https://wanderest.vercel.app/ -o live.html
+            cmp .vercel/output/static/index.html live.html
+          fi
