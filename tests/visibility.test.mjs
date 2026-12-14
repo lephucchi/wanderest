@@ -1,0 +1,55 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { staticVisibility } from '../src/visibility.js'
+
+function setup() {
+  const camera = new T.PerspectiveCamera(60, 1, 0.1, 100)
+  camera.updateMatrixWorld()
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute(
+    'position',
+    new T.Float32BufferAttribute(
+      [
+        -1, 0, -6, 1, 0, -6, 0, 1, -6, -1, 0, 6, 1, 0, 6, 0, 1, 6, 0, 0, -3, 50,
+        0, -3, 50, 1, -3,
+      ],
+      3,
+    ),
+  )
+  geometry.setIndex(Array.from({ length: 4500 }, (_, i) => i % 9))
+  return { geometry, camera, update: staticVisibility([geometry]) }
+}
+
+test('culling keeps crossing triangles and skips unchanged uploads', () => {
+  const { geometry, camera, update } = setup()
+  update(camera)
+  assert.equal(geometry.drawRange.count, 3000)
+  assert.deepEqual(
+    [...new Set(geometry.index.array.slice(0, 3000))],
+    [0, 1, 2, 6, 7, 8],
+  )
+  const version = geometry.index.version
+  update(camera)
+  assert.equal(geometry.index.version, version)
+  camera.rotation.y = Math.PI
+  camera.updateMatrixWorld()
+  update(camera)
+  assert.equal(geometry.drawRange.count, 1500)
+  assert.equal(geometry.index.getX(0), 3)
+  update(null)
+  assert.equal(geometry.drawRange.count, 4500)
+  assert.equal(new Set(geometry.index.array).size, 9)
+})
+
+test('switching detail levels restores the right draw range', () => {
+  const { geometry, camera, update } = setup()
+  const full = geometry.index
+  update(camera)
+  geometry.setIndex([0, 1, 2])
+  update(camera)
+  assert.equal(geometry.drawRange.count, 3)
+  geometry.setIndex(full)
+  update(camera)
+  assert.equal(geometry.drawRange.count, 3000)
+})

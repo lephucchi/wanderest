@@ -126,7 +126,7 @@ export function landscapeView(id) {
   })
   const solid = [],
     color = new T.Color()
-  function shape(g, c, x, y, z, w, h, d, ry = 0) {
+  function tinted(g, c, x, y, z, w, h, d, ry = 0) {
     g.scale(w, h, d).rotateY(ry).translate(x, y, z)
     if (g.index) g = g.toNonIndexed()
     g.deleteAttribute('uv')
@@ -135,7 +135,10 @@ export function landscapeView(id) {
     for (let i = 0; i < g.attributes.position.count; i++)
       colors.push(color.r, color.g, color.b)
     g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-    solid.push(g)
+    return g
+  }
+  function shape(...args) {
+    solid.push(tinted(...args))
   }
   const cone = (x, y, z, w, h, c, ratio = 0, n = 8) =>
     shape(new T.CylinderGeometry(ratio, 1, 1, n), c, x, y + h / 2, z, w, h, w)
@@ -369,49 +372,68 @@ export function landscapeView(id) {
   }
   scene.add(new T.Mesh(mergeGeometries(solid), mat))
   const balloons = []
-  if (id === 1)
+  if (id === 1) {
+    const g = new T.SphereGeometry(2, 32, 14).toNonIndexed(),
+      c = []
+    for (let i = 0; i < g.attributes.position.count; i++) {
+      color.set(
+        Math.floor(g.attributes.uv.getX(i) * 8 + 0.001) % 2
+          ? 0xf46233
+          : 0xffdda0,
+      )
+      c.push(...color.toArray())
+    }
+    g.setAttribute('color', new T.Float32BufferAttribute(c, 3))
+    g.deleteAttribute('uv')
+    const parts = [
+      g,
+      tinted(
+        new T.BoxGeometry(0.61, 0.52, 0.55),
+        0x7f4233,
+        0,
+        -2.64,
+        0,
+        1,
+        1,
+        1,
+      ),
+      tinted(
+        new T.CylinderGeometry(0.95, 0.27, 0.77, 12),
+        0xe2883a,
+        0,
+        -2,
+        0,
+        1,
+        1,
+        1,
+      ),
+    ]
+    for (let j = 0; j < 4; j++)
+      parts.push(
+        tinted(
+          new T.CylinderGeometry(0.014, 0.014, 0.54, 3),
+          0x6d4034,
+          j % 2 ? 0.24 : -0.24,
+          -2.31,
+          j < 2 ? 0.2 : -0.2,
+          1,
+          1,
+          1,
+        ),
+      )
+    const envelope = mergeGeometries(parts)
     for (const [x, y, z, s] of [
       [-10, 6, -16, 1],
       [7, 4, -26, 0.62],
       [-4, 9, -32, 0.5],
     ]) {
-      const g = new T.SphereGeometry(2, 32, 14).toNonIndexed(),
-        c = []
-      for (let i = 0; i < g.attributes.position.count; i++) {
-        color.set(
-          Math.floor(g.attributes.uv.getX(i) * 8 + 0.001) % 2
-            ? 0xf46233
-            : 0xffdda0,
-        )
-        c.push(...color.toArray())
-      }
-      g.setAttribute('color', new T.Float32BufferAttribute(c, 3))
-      const balloon = new T.Mesh(g, mat)
+      const balloon = new T.Mesh(envelope, mat)
       balloon.scale.set(s, 1.23 * s, s)
       balloon.position.set(x, y, z)
-      for (let j = 0; j < 4; j++) {
-        const rope = new T.Mesh(
-          new T.CylinderGeometry(0.014, 0.014, 0.54, 3),
-          new T.MeshBasicMaterial({ color: 0x6d4034 }),
-        )
-        rope.position.set(j % 2 ? 0.24 : -0.24, -2.31, j < 2 ? 0.2 : -0.2)
-        balloon.add(rope)
-      }
-      const basket = new T.Mesh(
-        new T.BoxGeometry(0.61, 0.52, 0.55),
-        new T.MeshLambertMaterial({ color: 0x7f4233 }),
-      )
-      basket.position.y = -2.64
-      balloon.add(basket)
-      const neck = new T.Mesh(
-        new T.CylinderGeometry(0.95, 0.27, 0.77, 12),
-        new T.MeshLambertMaterial({ color: 0xe2883a }),
-      )
-      neck.position.y = -2
-      balloon.add(neck)
       scene.add(balloon)
       balloons.push({ balloon, x, y })
     }
+  }
   // Fine snow at different depths gives a scale reference when looking up.
   let snow
   if (night) {
@@ -430,6 +452,15 @@ export function landscapeView(id) {
         depthWrite: false,
       }),
     )
+    snow.material.onBeforeCompile = (shader) => {
+      shader.uniforms.snowTime = t
+      shader.vertexShader =
+        'uniform float snowTime;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\ntransformed.y = mod(position.y + 3.0 - snowTime * 0.43, 20.0) - 3.0;',
+        )
+    }
     scene.add(snow)
   }
   return {
@@ -438,13 +469,7 @@ export function landscapeView(id) {
       t.value = clock
       sky.position.copy(cam.position)
       if (bank) bank.rotation.y = clock * 0.004
-      if (snow) {
-        const points = snow.geometry.attributes.position
-        for (let i = 0; i < points.count; i++)
-          points.setY(i, ((i * 13.537 + 20 - ((clock * 0.43) % 20)) % 20) - 3)
-        points.needsUpdate = true
-        snow.position.x = Math.sin(clock * 0.27) * 1.2
-      }
+      if (snow) snow.position.x = Math.sin(clock * 0.27) * 1.2
       for (const { balloon, x, y } of balloons) {
         balloon.position.y = y + 0.42 * Math.sin(clock * 0.29 + x)
         balloon.position.x = x + 2.1 * Math.sin(clock * 0.058 + y)

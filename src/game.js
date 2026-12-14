@@ -80,6 +80,7 @@ function boot() {
     visitor = null,
     shooting = false,
     portrait = false,
+    framing = 0,
     skyTime = 0
   let villagePitch = 0.035
   function loadValley() {
@@ -160,6 +161,7 @@ function boot() {
     guidePitch = tilt
   }
   function shadowQuality() {
+    renderer.shadowMap.type = mode === 2 ? T.PCFShadowMap : T.BasicShadowMap
     for (const actor of [hero, an]) {
       if (!actor) continue
       actor.root.traverse((obj) => {
@@ -184,6 +186,9 @@ function boot() {
       canvas.height !== Math.floor(innerHeight * scale)
     )
       renderer.setDrawingBufferSize(innerWidth, innerHeight, scale)
+    updateLens()
+  }
+  function updateLens() {
     cam.aspect = innerWidth / innerHeight
     cam.fov =
       cam.aspect < 1
@@ -191,7 +196,16 @@ function boot() {
           ? Math.min(110, fov + 27)
           : Math.min(92, fov + 12)
         : fov
-    cam.updateProjectionMatrix()
+    if (portrait && framing)
+      cam.setViewOffset(
+        innerWidth,
+        innerHeight,
+        (framing * innerWidth) / 6,
+        0,
+        innerWidth,
+        innerHeight,
+      )
+    else cam.clearViewOffset()
   }
   resize()
   window.addEventListener('resize', resize)
@@ -598,7 +612,10 @@ function boot() {
     $('model').setAttribute('aria-pressed', 'false')
     $('model').textContent = 'Thêm người'
     $('lens').value = fov
-    $('finder').classList.remove('clear')
+    $('finder').classList.remove('clear', 'grid')
+    $('grid').setAttribute('aria-pressed', 'false')
+    framing = 0
+    updateFraming()
   }
   function snap() {
     const link = document.createElement('a')
@@ -626,12 +643,31 @@ function boot() {
   $('model').onclick = () => {
     portrait = !portrait
     inspect(portrait)
+    updateFraming()
     $('model').setAttribute('aria-pressed', String(portrait))
     $('model').textContent = portrait ? 'Ẩn người' : 'Thêm người'
   }
+  function updateFraming() {
+    $('position').hidden = !portrait
+    $('position').textContent =
+      framing === 1
+        ? 'Người bên trái'
+        : framing === -1
+          ? 'Người bên phải'
+          : 'Người ở giữa'
+    updateLens()
+  }
+  $('position').onclick = () => {
+    framing = framing === 1 ? -1 : framing + 1
+    updateFraming()
+  }
+  $('grid').onclick = () => {
+    const visible = $('finder').classList.toggle('grid')
+    $('grid').setAttribute('aria-pressed', String(visible))
+  }
   $('lens').oninput = () => {
     fov = Number($('lens').value)
-    resize()
+    updateLens()
   }
   $('clear').onclick = () => $('finder').classList.toggle('clear')
   $('pace').onclick = switchPace
@@ -1435,7 +1471,7 @@ function boot() {
     if (locked()) guideYaw = null
   })
   function orbit(x, y) {
-    if (focus.target) return
+    if (focus.target && !shooting) return
     guideYaw = null
     yaw -= x * 0.0024
     pitch = clamp(pitch + y * 0.0024, -1.37, 1.42)
@@ -1485,7 +1521,7 @@ function boot() {
     if (shooting) {
       fov = clamp(fov + e.deltaY * 0.035, 28, 88)
       $('lens').value = fov
-      resize()
+      updateLens()
     } else if (inspecting)
       distance = clamp(
         distance + e.deltaY * (e.deltaMode ? 0.18 : 0.0028),
@@ -1494,7 +1530,7 @@ function boot() {
       )
     else {
       fov = clamp(fov + e.deltaY * 0.031, 47, 86)
-      resize()
+      updateLens()
     }
   }
   const holding = () => keys.has('mouseGuard') || keys.has('block')
@@ -1629,6 +1665,7 @@ function boot() {
   let lastDepth = -1,
     npcTurn = 0.58,
     lastHint = ''
+  const npcBounds = new T.Sphere(new T.Vector3(npc.x, npc.y + 1, npc.z), 1.6)
   function draw(dt) {
     const visibleMonster = state.stroll ? null : monster
     paintMonster(visibleMonster, p, clock)
@@ -1650,8 +1687,6 @@ function boot() {
     npcTurn +=
       Math.atan2(Math.sin(gaze - npcTurn), Math.cos(gaze - npcTurn)) *
       (1 - Math.exp(-dt * 4.5))
-    an.root.visible = an.shadow.visible = dist(p, npc) < 16
-    if (an.root.visible) an.pose(clock, dt, npc, npcTurn)
     const block = holding() && !job
     const pace = clamp(Math.hypot(p.vx, p.vz) * 0.32, 0, 1)
     const bend = job ? Math.sin((Math.PI * job) / span) : 0
@@ -1719,7 +1754,9 @@ function boot() {
           break
         }
       }
-      boom = Math.min(reach, boom + (reach - boom) * (1 - Math.exp(-dt * 10)))
+      boom = shooting
+        ? reach
+        : Math.min(reach, boom + (reach - boom) * (1 - Math.exp(-dt * 10)))
       cam.position.set(p.x + vx * boom, height + vy * boom, p.z + vz * boom)
       cam.rotation.set(-tilt, yaw + shoulder * 0.56, 0, 'YXZ')
       if (boom < 0.64) {
@@ -1794,6 +1831,13 @@ function boot() {
           }[close] ||
           ''
     if (lastHint !== hint) $('hint').textContent = lastHint = hint
+    // Reflections and shadow maps need geometry outside the camera.
+    const frustum = scene.userData.cullStatic(
+      mode === 2 || renderer.shadowMap.needsUpdate ? null : cam,
+    )
+    an.root.visible = an.shadow.visible =
+      dist(p, npc) < 16 && (!frustum || frustum.intersectsSphere(npcBounds))
+    if (an.root.visible) an.pose(clock, dt, npc, npcTurn)
     scene.userData.renderWater(clock, mode === 2 ? 2 : 1)
     if (mode === 2 && clock - lastDepth > 0.12) {
       renderer.shadowMap.needsUpdate = true

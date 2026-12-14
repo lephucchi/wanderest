@@ -1,3 +1,4 @@
+import { staticVisibility } from './visibility.js'
 import { sparseIndex, groundIndex } from './scenery.js'
 import { valley } from './valley.js'
 import { stonework, oldWall, roofTiles } from './surfaces.js'
@@ -57,7 +58,6 @@ export function world(scene, renderer) {
   ss.bias = -0.00019
   ss.normalBias = 0.032
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
 
@@ -620,11 +620,17 @@ export function world(scene, renderer) {
     main.stump(x, ground(x, z) - 0.014, z, s, a)
     trunk(x, z, s * 0.235, s * 0.39)
   }
-  main.finish()
-  details.finish()
+  const buildings = main.finish()
+  const props = details.finish()
   const stones = gravel.finish(false)
-  back.finish(false)
+  const backdrop = back.finish(false)
   const grass = plants.finish(false)
+  scene.userData.cullStatic = staticVisibility([
+    terrain,
+    ...[buildings, props, backdrop, grass].flatMap((group) =>
+      group.children.map((mesh) => mesh.geometry),
+    ),
+  ])
   // Swap index buffers only on a quality change. Keep all vertices and UVs.
   const levels = []
   const fine = terrain.index

@@ -171,7 +171,11 @@ dialog.rest{transition:opacity .4s}
 #finder label{display:flex;align-items:center;gap:7px;background:#152432ad;border-radius:30px;padding:10px 14px;pointer-events:auto;font-size:14px}
 #lens{width:min(23vw,150px);accent-color:#ffe8b5}
 #finder #clear{position:absolute;right:16px;top:16px}
-#finder.clear nav,#finder.clear #clear{display:none}
+#finder .compose{position:absolute;left:16px;top:16px;display:flex;gap:6px}
+#finder.grid:not(.clear)::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(100% - 1px),#fff9 0) 0 0 / calc(100% / 3) 100%,linear-gradient(transparent calc(100% - 1px),#fff9 0) 0 0 / 100% calc(100% / 3)}
+#finder #grid[aria-pressed=true]{background:#ffe8b5;color:#302615}
+#finder.clear nav,#finder.clear #clear,#finder.clear .compose,#finder button[hidden]{display:none}
+@media(max-width:630px){#finder .compose{left:10px;top:10px;flex-direction:column;align-items:flex-start}}
 #finder button{font-size:14px}
 #ui:not(.stroll) #roam{gap:4px}
 @media(max-width:950px){#ui.away #tools #customize,#roam kbd,#finder kbd{display:none}#roam #photo,#roam #places,#finder button{font-size:13px;padding:9px 11px}}
@@ -201,7 +205,7 @@ dialog.rest{transition:opacity .4s}
 <div class="help" id="right"><button id="heavy">Mạnh</button><button id="evade">Né</button><button id="soup">Súp</button><button id="jump"><kbd>Space</kbd>Nhảy</button><button id="parry">Đỡ</button><button id="guard"><kbd>Q</kbd><svg viewBox="0 0 24 24"><path d="M12 2 21 6V13Q19 19 12 22 5 19 3 13V6Z M12 6V18"/></svg>Ra đòn</button></div>
 </div>
 
-<div id="finder" hidden><button id="clear">Ẩn nút · Chạm để hiện</button><nav>
+<div id="finder" hidden><div class="compose"><button id="grid" aria-pressed="false">Lưới ⅓</button><button id="position" hidden>Người ở giữa</button></div><button id="clear">Ẩn nút · Chạm để hiện</button><nav>
 <label>Thu phóng<input id="lens" aria-label="Góc nhìn" type="range" min="28" max="88" style="direction:rtl"></label>
 <button id="model" aria-pressed="false">Thêm người</button><button id="shutter">Lưu ảnh <kbd>Space</kbd></button><button id="leavePhoto">Trở lại</button>
 </nav></div><dialog id="panel"></dialog><div id="load"><h2>Wanderest<br><small>Đang mở lối vào thung lũng…</small></h2></div>
