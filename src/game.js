@@ -1336,7 +1336,7 @@ function boot() {
         job ? 1 - job / span : jumpAge / 0.72,
       )
       const tilt = clamp(pitch + (fighting ? 0.32 : 0.19), -0.21, 1.16)
-      const shoulder = fighting ? 0.29 : 0
+      const shoulder = fighting ? 0.4 : 0
       const vx = Math.sin(yaw) * Math.cos(tilt) + shoulder * Math.cos(yaw),
         vz = Math.cos(yaw) * Math.cos(tilt) - shoulder * Math.sin(yaw),
         vy = Math.sin(tilt)
@@ -1358,11 +1358,11 @@ function boot() {
       }
       boom = Math.min(reach, boom + (reach - boom) * (1 - Math.exp(-dt * 10)))
       cam.position.set(p.x + vx * boom, height + vy * boom, p.z + vz * boom)
-      cam.rotation.set(-tilt, yaw, 0, 'YXZ')
+      cam.rotation.set(-tilt, yaw + shoulder * 0.56, 0, 'YXZ')
       if (boom < 0.64) {
         hero.root.visible = false
         cam.position.set(p.x, p.y + 1.586, p.z)
-        cam.rotation.x = -pitch
+        cam.rotation.set(-pitch, yaw, 0, 'YXZ')
       }
     }
     if (!reducedMotion.matches)

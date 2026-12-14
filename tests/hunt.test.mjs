@@ -123,3 +123,60 @@ test('patrol hears running behind, investigates, leashes and cannot revive after
   tick(m, q, 2, false, 0)
   assert.equal(m.phase, 'death')
 })
+
+test('stationary light spam cannot break root armor, both stages are beatable with defense', () => {
+  const m = spawn(1),
+    p = body(15, 6.6)
+  for (let j = 0; j < 450; j++) {
+    tick(m, p, 1 / 90, false, 0)
+    if (j % 40 === 0) assert.equal(attack(m, p, 0, { damage: 1 }), 0)
+  }
+  assert.equal(m.hp, m.max)
+  for (let j = 0; j < 1200 && m.hp; j++) {
+    tick(m, p, 1 / 90, true, 0)
+    if (m.open && j % 60 === 0) attack(m, p, 0, { heavy: true, damage: 2 })
+  }
+  assert.equal(m.stage, 2)
+  assert.equal(m.phase, 'death')
+})
+test('a lantern tracks early movement then commits to the marked floor', () => {
+  const m = encounter(5),
+    p = body(m.x, m.z + 1.5)
+  tick(m, p, 0.01, false, 0)
+  p.x += 0.8
+  tick(m, p, 0.5, false, 0)
+  assert.equal(m.targetX, p.x)
+  tick(m, p, 0.3, false, 0)
+  p.x += 2
+  assert.equal(tick(m, p, 0.35, false, 0), 0)
+  assert.ok(m.open)
+})
+test('bell shell resists light attacks, ash moth retreats and thorn circles', () => {
+  const crab = encounter(3),
+    p = body(crab.x, crab.z + 1.5)
+  assert.equal(attack(crab, p, 0), 0)
+  assert.equal(attack(crab, p, 0, { heavy: true, damage: 2 }), 2)
+  const moth = encounter(2),
+    z = moth.z
+  tick(moth, body(moth.x, z + 1), 0.1, false, 0)
+  assert.ok(moth.z < z)
+  const thorn = encounter(4),
+    x = thorn.x
+  tick(thorn, body(x - 2.7, thorn.z), 0.1, false, 0)
+  assert.notEqual(thorn.z, dens[4].z)
+})
+test('distant idle AI sleeps and a solid interrupts line of sight', async () => {
+  const { wall, solids } = await import('../src/physics.js')
+  const m = spawn(0)
+  tick(m, body(19, 14), 0.1, false, 0)
+  assert.equal(m.timer, 0)
+  wall(14, -3, 2, 0.24, 3)
+  try {
+    const p = body(14, -2.4)
+    tick(m, p, 0.01, false, 0)
+    assert.equal(m.phase, 'idle')
+    assert.equal(attack(m, p, 0), 0)
+  } finally {
+    solids.pop()
+  }
+})

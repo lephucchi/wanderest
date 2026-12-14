@@ -148,6 +148,7 @@ export function mask(scene) {
   const matrix = new T.Matrix4()
   sparks.frustumCulled = false
   scene.add(sparks)
+  let active = null
   return (m, p, t) => {
     if (m && !models[m.index]) models[m.index] = spirit(scene, m.index)
     sparks.visible = !!m?.hit
@@ -163,11 +164,9 @@ export function mask(scene) {
       }
       sparks.instanceMatrix.needsUpdate = true
     }
-    models.forEach(
-      (model, i) =>
-        (model.visible =
-          m?.index === i && Math.hypot(m.x - p.x, m.z - p.z) < 21),
-    )
+    if (active && active !== models[m?.index]) active.visible = false
+    active = m ? models[m.index] : null
+    if (active) active.visible = (m.x - p.x) ** 2 + (m.z - p.z) ** 2 < 441
     shadow.visible = !!m && models[m.index].visible
     ring.visible = m?.phase === 'wind'
     if (!m) return

@@ -88,6 +88,13 @@ export function landmarks(scene, e) {
       0,
       glow,
     )
+  // Keep the silhouette in both tiers. Swap only the scanned stone details.
+  const detail = new Batch(scene),
+    distant = new Batch(scene)
+  function rock(x, y, z, scale, angle) {
+    detail.stone(x, y, z, scale, angle, true)
+    distant.stone(x, y, z, scale, angle, false)
+  }
   const cave = ground(18, -10)
   for (const s of [-1, 1]) {
     const x = 18 + s * 1.93
@@ -107,8 +114,8 @@ export function landmarks(scene, e) {
         j * 0.2,
         s * 0.08,
       )
-      b.stone(x, ground(x, z), z, 1.44, j, true)
-      b.stone(x, cave + 2.35, z, 1.12, j, true)
+      rock(x, ground(x, z), z, 1.44, j)
+      rock(x, cave + 2.35, z, 1.12, j)
       b.cyl(
         0x878394,
         x - s * 0.81,
@@ -126,7 +133,7 @@ export function landmarks(scene, e) {
   b.ball(0x302e42, 18, cave + 1, -12, 2.4, 2.2, 0.62, 1)
   b.ball(0x524f5e, 18, cave + 3.22, -10, 2.85, 0.72, 2.95, 1)
   for (let i = 0; i < 5; i++) {
-    b.stone(16 + i, cave + 2.87, -8.25, 1.33 + (i % 2) * 0.31, i, true)
+    rock(16 + i, cave + 2.87, -8.25, 1.33 + (i % 2) * 0.31, i)
     b.ball(
       moss,
       16 + i,
@@ -147,7 +154,9 @@ export function landmarks(scene, e) {
     b.cyl(0xebe0bd, x, ground(x, z) + 0.13, z, 0.045, 0.27)
     b.ball(0xd76335, x, ground(x, z) + 0.26, z, 0.156, 0.093, 0.156, 1)
   }
-  const terrain = b.finish(false)
+  const terrain = b.finish(false),
+    close = detail.finish(false),
+    far = distant.finish(false)
   function chest({ x, z }) {
     const c = new Batch(scene, x, ground(x, z), z)
     c.box(0x86401d, 0, 0.3, 0, 1, 0.59, 0.68)
@@ -161,6 +170,9 @@ export function landmarks(scene, e) {
     cache = chest(sites.cache)
   return (p) => {
     terrain.visible = p.x > -1
+    const d2 = (p.x - 18) ** 2 + (p.z + 10) ** 2
+    close.visible = d2 < (close.visible ? 36 : 25)
+    far.visible = terrain.visible && !close.visible
     box.visible = !(e.opened & 1) && p.x > 3 && p.z < 5
     cache.visible = !(e.opened & 2) && p.z > 10 && p.x > 6
   }
