@@ -126,7 +126,7 @@ function sculpt(scene, boss) {
   return b.finish(false)
 }
 export function mask(scene) {
-  const models = [sculpt(scene, false), sculpt(scene, true)],
+  const models = [],
     shadow = shade(scene, 1.6, 1.3, 0.85)
   const ring = new T.Mesh(
     new T.RingGeometry(0.89, 1, 64),
@@ -150,7 +150,9 @@ export function mask(scene) {
   scene.add(sparks)
   let active = null
   return (m, p, t) => {
-    if (m && !models[m.index]) models[m.index] = spirit(scene, m.index)
+    if (m && !models[m.index])
+      models[m.index] =
+        m.index < 2 ? sculpt(scene, m.index === 1) : spirit(scene, m.index)
     sparks.visible = !!m?.hit
     if (sparks.visible) {
       const r = (0.22 - m.hit) * 4

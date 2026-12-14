@@ -10,6 +10,16 @@ Tải [index.html](./index.html) bằng nút **Download raw file** trên GitHub,
 
 ## Bắt đầu nhanh
 
+**Dạo chơi** là chế độ mặc định. Đi men theo suối, ghé guồng nước hoặc nhấn **E** ở vườn để xới đất rồi nhấn **E** lần nữa để chọn giống. Bí tự lớn khi bạn đi dạo. Lượng nước, độ bền rào và số quả đã mất được giữ nguyên. Quái sẽ không đuổi theo bạn.
+
+![Vườn Hổ Phách khi dạo chơi](docs/stroll.jpg)
+
+Nhấn **L** hoặc chọn **Ngắm hồ** để xem hoàng hôn hay trời sao. Chọn **Lưu bưu thiếp** để tải ảnh JPEG của cảnh hiện tại, không kèm giao diện. Về vườn sẽ tiếp tục đúng vụ đang chơi. Thời gian trong vườn tạm dừng trong lúc ngắm hồ.
+
+Nhấn **N** hoặc chọn nút tên chế độ để chuyển giữa Dạo chơi và Phiêu lưu. Chọn săn bằng **G** hoặc tập đỡ bằng **P** tại sân tập sẽ chuyển sang Phiêu lưu. Khi đổi chế độ, trận đang đánh được đặt lại. Chế độ được lưu trên trình duyệt.
+
+![Dừng chân lúc hoàng hôn](docs/lake.jpg)
+
 Nhấp vào cảnh để điều khiển chuột, dùng **WASD** để di chuyển và **E** để thực hiện hành động đang gợi ý. Giữ **I** để xem nhân vật trong lúc chơi. Mở **M** để khám phá bản đồ hoặc **H** để xây nhà.
 
 ## Qua cầu săn quái
@@ -49,7 +59,7 @@ Các mô hình mới dựng bằng mã, dùng lại đá Poly Haven đã ghi ngu
 
 [Xem ảnh, kiểm thử và số liệu hiệu năng](docs/combat-adventure.md)
 
-## Chơi một vụ bí
+## Chơi một vụ bí trong chế độ Phiêu lưu
 
 1. **E** xới đất rồi chọn giống. Bí mật chín trong 43 giây được tưới đủ, bán 2 xu mỗi quả. Bí hổ phách cần 72 giây và bán được 4 xu mỗi quả.
 2. Tưới để cây lớn. Một lần tưới duy trì khoảng 60 giây. Cây ngừng lớn khi hết nước. Sau khi sửa guồng, nước được bổ sung tự động.
@@ -67,7 +77,7 @@ Mở **B → Dừng chân → Ngắm hồ** để thử cảnh nghỉ bất kỳ
 
 - **C** mở màn hình tùy chỉnh. Chọn dáng người, độ dài tóc, màu tóc, da và áo. Xoay, xem cận mặt rồi lưu hoặc hủy.
 - **M** mở bản đồ. Theo chuỗi Ngọc bình minh từ Tháp Gió đến Đền Bình Minh, giải câu đố và mang ngọc cho An. Phần thưởng cả hành trình gồm 2 đá, 6 gỗ, 10 xu và 2 tín nhiệm. Chọn địa điểm để đánh dấu rồi đi bằng WASD. E chỉ hoạt động trong phạm vi tương tác.
-- **H** đến Đồi Mộc. Chọn màu mái trước khi đặt móng. Ba giai đoạn cần lần lượt 2 gỗ và 3 đá, 4 gỗ và 1 đá, 3 gỗ và 2 đá. Kiếm vật liệu qua bản đồ ở mỏ và bên vườn. Nhà hoàn thành cho phép nghỉ để thời gian của vườn trôi qua 20 giây. Mỗi lần nghỉ vẫn tiêu hao nước và độ bền rào.
+- **H** đến Đồi Mộc. Chọn màu mái trước khi đặt móng. Ba giai đoạn cần lần lượt 2 gỗ và 3 đá, 4 gỗ và 1 đá, 3 gỗ và 2 đá. Kiếm vật liệu qua bản đồ ở mỏ và bên vườn. Nhà hoàn thành cho phép nghỉ để thời gian của vườn trôi qua 20 giây. Trong Phiêu lưu, mỗi lần nghỉ vẫn tiêu hao nước và độ bền rào.
 - Bản lưu tự động dùng localStorage với khóa `nha-cuoi-suoi:v1` khi chơi, lúc rời trang và sau những thay đổi chính. Mở lại trên cùng trình duyệt, hồ sơ và địa chỉ. Đường dẫn file và địa chỉ Vercel có kho lưu riêng. Không có đồng bộ tài khoản, thời gian ngoại tuyến hay lưu đường đi dở. Khi xóa dữ liệu trang web hoặc kết thúc phiên riêng tư, bản lưu có thể mất. Muốn bắt đầu lại, vào tùy chỉnh rồi chọn chơi lại và xác nhận xóa.
 
 ![Ngoại hình](./ngoai-hinh.png)
@@ -127,7 +137,7 @@ Va chạm dùng hình tròn và hình chữ nhật xoay trên mặt đất, kế
 
 - [Boulder 01](https://polyhaven.com/a/boulder_01) của Rico Cilliers, CC0, thuộc bộ [A Verdant Trail](https://blog.polyhaven.com/verdant-trail/) của Poly Haven. Dùng lại dữ liệu quét có sẵn cho đá ven suối. Các công trình được dựng bằng mã.
 - `scan.mjs` xử lý ngoại tuyến mô hình glTF 1K với meshoptimizer, giảm từ 66.122 tam giác còn 720 hoặc 140 tùy vị trí đặt đá. Ảnh màu nén WebP 512 × 512. Hai mức chi tiết được chọn khi dựng cảnh. Để xử lý lại, tải bản glTF 1K ở trang nguồn và đặt glTF, bộ đệm nhị phân cùng ảnh diffuse lần lượt là b.gltf, b.bin và boulder.jpg trong một thư mục, rồi chạy `node scan.mjs <thư-mục>` và `npm run build`. Bản dựng bình thường dùng các tệp đã xử lý trong assets/.
-- [Three.js](https://threejs.org/) theo giấy phép MIT được đóng gói kèm giấy phép. Cảnh dùng lưới gộp, bóng tĩnh ở chế độ tự động, cỏ biến dạng bằng shader và điều chỉnh độ phân giải tự động. Chế độ tự động giới hạn 1,44 triệu điểm ảnh, tiết kiệm giới hạn 810 nghìn. Chỉ chế độ chi tiết cao bật bóng động và phản chiếu toàn cảnh trên nước. Vẫn có hiệu ứng gợn sóng và màu trời.
+- [Three.js](https://threejs.org/) theo giấy phép MIT được đóng gói kèm giấy phép. Cảnh dùng lưới gộp, bóng tĩnh ở chế độ tự động, cỏ biến dạng bằng shader và điều chỉnh độ phân giải tự động. Chế độ tự động giới hạn 1.152.000 điểm ảnh, tiết kiệm giới hạn 409.600. Khi máy chậm, game giảm mật độ lá, cỏ, hoa và lưới mặt đất. Chỉ chế độ chi tiết cao bật bóng động và phản chiếu toàn cảnh trên nước. Vẫn có hiệu ứng gợn sóng và màu trời.
 - Vật liệu CC0 từ Poly Haven gồm [Medieval Wood](https://polyhaven.com/a/medieval_wood), [Forest Ground 04](https://polyhaven.com/a/forest_ground_04), [Grass Ground](https://polyhaven.com/a/grass_ground), [Jolcham Oak Bark 01](https://polyhaven.com/a/jolcham_oak_bark_01), [White Plaster Rough 02](https://polyhaven.com/a/white_plaster_rough_02) và [Brown Leather](https://polyhaven.com/a/brown_leather). Các tệp WebP đã nằm trong assets. Để nén lại, dùng `node materials.mjs <thư-mục>` với các ảnh 1K đặt tên theo mẫu `medieval_wood-Diffuse.jpg` và `medieval_wood-nor_gl.jpg`. Các ảnh pháp tuyến chỉ cần cho gỗ, đất rừng và da.
 - Tạo hình lữ khách lấy cảm hứng từ kỹ thuật [loft và sweep của Sculta](https://github.com/wrong-nebula/sculta/blob/main/docs/reference/language-and-formats.md). Mũ phớt gợn sóng, nhành lúa và khăn được dựng trực tiếp trong Three.js. Cảnh nghỉ dùng nhân vật 3D, địa hình gần và phông núi vẽ bằng Canvas. Shader tạo ánh phản chiếu động trên hồ.
 - Người chơi và An dùng SkinnedMesh toàn thân. Mỗi bộ xương có 69 xương, mỗi đỉnh gắn với tối đa 4 xương. Trang phục thân dùng chung bộ xương, tóc và một số phụ kiện gắn vào xương. NPC có chuyển động chờ. Không có hoạt ảnh môi khi nói. Góc thứ nhất dùng mô hình tay riêng.
@@ -136,4 +146,4 @@ Va chạm dùng hình tròn và hình chữ nhật xoay trên mặt đất, kế
 - Phông núi [Alps Field](https://polyhaven.com/a/alps_field) và vật liệu CC0 bổ sung của Poly Haven gồm [Medieval Wall 02](https://polyhaven.com/a/medieval_wall_02), [Old Stone Wall 02](https://polyhaven.com/a/old_stone_wall_02), [Roof Slates 03](https://polyhaven.com/a/roof_slates_03), [Mossy Cobblestone](https://polyhaven.com/a/mossy_cobblestone), [Poly Wool Herringbone](https://polyhaven.com/a/poly_wool_herringbone) và [Rusty Metal 03](https://polyhaven.com/a/rusty_metal_03). Để nén lại chạy `node fantasy-assets.mjs <thư-mục>` với ảnh toàn cảnh alps_field.jpg và các bản đồ theo mẫu medieval_wall_02-Diffuse.jpg, medieval_wall_02-nor_gl.jpg. Riêng kim loại chỉ dùng rusty_metal_03-Rough.jpg.
 - [MakeHuman](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) CC0. Tệp people.mjs tạo rig.bin và rig.json cho hai mesh toàn thân từ 3dobjs/base.obj và hai tệp targets/macrodetails/caucasian-male-young.target, caucasian-female-young.target. Đặt trong cùng thư mục với tên base.obj, male.target, female.target, thêm rigs/default.mhskel và rigs/default_weights.mhw vào cùng thư mục rồi chạy `node people.mjs <thư-mục>`. Da và trang phục tạo bằng mã. Không cần làm bước này khi triển khai.
 - Để tạo lại assets/actions.json, thêm các tệp BVH [CMU 02](https://github.com/una-dinosauria/cmu-mocap/tree/master/data/002) gồm 02_04, 02_05 và 02_06, cùng [79_04](https://github.com/una-dinosauria/cmu-mocap/tree/master/data/079) vào thư mục dùng cho motion.mjs, giữ tên gốc. Mỗi hành động dùng 32 mẫu. Góc nhìn thứ ba phối hợp các góc khớp từ chuyển động đào, cúi nhặt, nhảy và ra đòn với động tác tính bằng mã. Một số thao tác dùng chung clip. Góc thứ nhất sử dụng một phần chuyển động tay. Vật lý quyết định độ cao và thời gian nhảy.
-- Thử trên Chromium headless, Direct3D 11, cửa sổ 3840 × 2160, giữ W trong 6 giây. Bản trước trung bình 18 FPS, 105 khung vượt 25 ms. Hai lần thử sau khi tối ưu đạt 55–57 FPS, 17–31 khung vượt 25 ms. Độ phân giải vẽ nội bộ đã giảm. Kết quả phụ thuộc thiết bị và cảnh, chưa đo điện thoại thực tế.
+- Phép đo cũ trước khi có Dạo chơi trên Chromium headless, Direct3D 11, cửa sổ 3840 × 2160, giữ W trong 6 giây. Bản trước trung bình 18 FPS, 105 khung vượt 25 ms. Hai lần thử sau khi tối ưu đạt 55–57 FPS, 17–31 khung vượt 25 ms. Độ phân giải vẽ nội bộ đã giảm. Kết quả phụ thuộc thiết bị và cảnh, chưa đo điện thoại thực tế.
