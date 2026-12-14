@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Wanderest · Mùa bí vàng</title><style>
+<title>Wanderest · Những miền trời</title><style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}body{margin:0;overflow:hidden;background:#17251e;color:#fffae4;font:15px/1.4 'Segoe UI',sans-serif;touch-action:none;--gold:#f8d28c;--ink:#142425ed}
 canvas,#veil,#ui{position:fixed;inset:0;width:100%;height:100%}
 #veil{pointer-events:none;background:linear-gradient(#13212d57,transparent 24%,transparent 72%,#0b171dc2),radial-gradient(ellipse,#17191600 59%,#23171225)}
@@ -155,10 +155,33 @@ dialog.rest{transition:opacity .4s}
 @media(pointer:coarse){#ui:not(.stroll) #roam{bottom:140px}}
 @media(max-width:900px){#ui.stroll #area,#roam kbd{display:none}#roam{top:12px;gap:5px}#roam button{padding:8px 10px;font-size:13px}#ui:not(.stroll) #roam{bottom:140px}}
 @media(max-width:560px){#roam svg{display:none}#roam button{padding:8px}.stroll #tools #map{top:42px}.stroll #tools #book{top:84px}}
+#ui.away #quest,#ui.away #tag,#ui.away #action,#ui.away #right,#ui.away #pace,#ui.away #map,#ui.away #book,#ui.away #area,#ui.away #status,#ui.away #aim,#ui.away #battle,#ui.away #enemy,#ui.away #drill,#ui.away #focus,#ui #lake{display:none}
+#ui.away #tools #customize{display:flex}
+#ui.away #left{animation:fadeHelp 14s forwards}
+#roam #area{display:none!important}
+#roam #places,#roam #photo,#finder button{border:1px solid #ffedcb70;color:#fff5df;background:#142129af;border-radius:30px;display:flex;align-items:center;gap:8px;padding:9px 15px;font-weight:500}
+#roam #places:hover,#roam #photo:hover,#finder button:hover{background:#273d48}
+#ui:not(.away) #places #destination{display:none}
+#ui.away #places .switch{display:none}
+#ui.away #places{font:18px Georgia,serif}
+#roam #photo,#finder #shutter{color:#302615;background:#ffe8b5}
+#roam #photo svg{color:inherit}
+#finder{position:fixed;inset:0;pointer-events:none}
+#finder nav{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:8px;width:max-content;max-width:97%;flex-wrap:wrap}
+#finder label{display:flex;align-items:center;gap:7px;background:#152432ad;border-radius:30px;padding:10px 14px;pointer-events:auto;font-size:14px}
+#lens{width:min(23vw,150px);accent-color:#ffe8b5}
+#finder #clear{position:absolute;right:16px;top:16px}
+#finder.clear nav,#finder.clear #clear{display:none}
+#finder button{font-size:14px}
+#ui:not(.stroll) #roam{gap:4px}
+@media(max-width:950px){#ui.away #tools #customize,#roam kbd,#finder kbd{display:none}#roam #photo,#roam #places,#finder button{font-size:13px;padding:9px 11px}}
+@media(max-width:630px){#roam #places svg,#photo svg,#ui.away #tools #audio{display:none}#ui.away #roam #places{font-size:15px}#ui.stroll:not(.away) #pace{position:absolute;top:47px;left:0}#ui:not(.stroll) #roam{display:grid;bottom:137px}#finder nav{bottom:16px}#finder #clear{top:10px;right:10px}#finder label{width:75%;justify-content:center}#lens{width:60%}}
 </style></head>
 <body>
 <canvas id="game"></canvas><div id="veil"></div>
 <div id="ui"><div id="roam"><span id="area"></span>
+<button id="places" title="Đổi cảnh (O)"><svg viewBox="0 0 24 24"><path d="M2 19 10 5l5 9 3-5 5 10ZM7 11l3 2 3-2"/></svg><span id="destination"></span><span class="switch">Đổi cảnh</span>⌄</button>
+<button id="photo" title="Chụp ảnh tại đây (K)"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>Chụp ảnh<kbd>K</kbd></button>
 <button id="pace" title="Đổi giữa dạo chơi và phiêu lưu"><svg viewBox="0 0 24 24"><path d="M4 20Q6 13 15 9M6 16C0 6 14 6 20 3C20 16 14 22 6 16Z"/></svg><span id="paceName">Dạo chơi</span><kbd>N</kbd></button>
 <button id="lake"><svg viewBox="0 0 24 24"><path d="M2 14H22M6 14A6 6 0 0 1 18 14M6 18H18M10 21H14M12 2V5M3 6L5 8M21 6L19 8"/></svg>Ngắm hồ<kbd>L</kbd></button></div><div id="enemy" hidden><span id="nameplate"></span><div class="meter"><div id="enemyLife"></div></div><div class="meter" id="poise"><div id="poiseFill"></div></div></div>
 <button id="focus" hidden>Tab · Khóa</button><button id="drill" hidden>P · Tập đỡ</button><div id="wound"></div><div id="battle" hidden><div id="vital"></div><div class="meter"><div id="life"></div></div><div class="meter"><div id="energy"></div></div><div id="skills"></div><div id="cue"></div><div id="wind"></div></div><div id="aim"></div>
@@ -178,5 +201,8 @@ dialog.rest{transition:opacity .4s}
 <div class="help" id="right"><button id="heavy">Mạnh</button><button id="evade">Né</button><button id="soup">Súp</button><button id="jump"><kbd>Space</kbd>Nhảy</button><button id="parry">Đỡ</button><button id="guard"><kbd>Q</kbd><svg viewBox="0 0 24 24"><path d="M12 2 21 6V13Q19 19 12 22 5 19 3 13V6Z M12 6V18"/></svg>Ra đòn</button></div>
 </div>
 
-<dialog id="panel"></dialog><div id="load"><h2>Wanderest<br><small>Đang mở lối vào thung lũng…</small></h2></div>
+<div id="finder" hidden><button id="clear">Ẩn nút · Chạm để hiện</button><nav>
+<label>Thu phóng<input id="lens" aria-label="Góc nhìn" type="range" min="28" max="88" style="direction:rtl"></label>
+<button id="model" aria-pressed="false">Thêm người</button><button id="shutter">Lưu ảnh <kbd>Space</kbd></button><button id="leavePhoto">Trở lại</button>
+</nav></div><dialog id="panel"></dialog><div id="load"><h2>Wanderest<br><small>Đang mở lối vào thung lũng…</small></h2></div>
 <script>/*GAME*/</script></body></html>

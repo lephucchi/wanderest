@@ -1,14 +1,26 @@
-# Wanderest
+# Wanderest · Những miền trời
 
-Một vụ bí, một chuyến đi và một khoảng lặng bên hồ. Wanderest là game nhập vai 3D chơi đơn trên trình duyệt.
+Wanderest là game đi cảnh 3D trên trình duyệt. Tìm một khoảng trời mình thích, đi bộ tới nơi, ngắm mây trôi và chụp ảnh. Mọi cảnh đều mở sẵn. Trồng trọt, xây nhà và chiến đấu là những lựa chọn phụ ở thung lũng.
 
-![Hoàng hôn cuối vụ](./hoang-hon.png)
+![Khinh khí cầu trên Đỉnh Biển Mây](docs/clouds.jpg)
 
-Tải [index.html](./index.html) bằng nút **Download raw file** trên GitHub, rồi mở trực tiếp bằng trình duyệt hỗ trợ WebGL 2. Có thể sao chép riêng tệp này để chơi ngoại tuyến. Mã, mô hình và ảnh vật liệu đã được đóng gói chung. Không cần cài Node để chơi.
+Tải `index.html` bằng nút **Download raw file** trên GitHub rồi mở bằng trình duyệt hỗ trợ WebGL 2. Có thể chơi ngoại tuyến với riêng tệp này.
 
-![Cảnh trong trò chơi](./tham-lung.png)
+## Tìm góc nhìn
 
-## Bắt đầu nhanh
+- **O** hoặc nút tên địa điểm mở danh sách cảnh. **M** cũng mở danh sách ở ba vùng trời. Trong làng, M mở bản đồ địa phương.
+- Dùng **WASD** hoặc cần cảm ứng để đi bộ. Kéo để nhìn quanh, nhấn **R** để đưa góc nhìn về mặc định.
+- **K** hoặc **Chụp ảnh** dừng bước tại chỗ. Kéo để xoay, dùng thanh thu phóng hoặc con lăn, chọn **Thêm người** nếu thích. Chạm vào cảnh hoặc nhấn **U** để ẩn và hiện nút điều khiển.
+- **Space** hoặc **Lưu ảnh** tải JPEG không có giao diện. Tên tệp ghi địa điểm. **K** hoặc **Esc** để đi tiếp.
+- **L** mở cảnh nghỉ bên hồ có sẵn ở hai thời điểm, với góc máy riêng và nút **Lưu bưu thiếp**.
+
+![Mũi Đèn Đỏ lúc chiều xuống](docs/coast.jpg)
+
+![Đèo Cực Quang](docs/aurora.jpg)
+
+Ba vùng trời là ba đỉnh đồi nhỏ có thể đi bộ. Dãy núi xa, hải đăng và khinh khí cầu là cảnh nền. Chọn **Thung lũng Hổ Phách** để ghé làng. Trò chơi lưu vị trí làng riêng, cùng địa điểm và hướng nhìn gần nhất ở vùng trời. Bản lưu Phiêu lưu cũ tiếp tục ở làng.
+
+## Các hoạt động tùy chọn trong thung lũng
 
 **Dạo chơi** là chế độ mặc định. Đi men theo suối, ghé guồng nước hoặc nhấn **E** ở vườn để xới đất rồi nhấn **E** lần nữa để chọn giống. Bí tự lớn khi bạn đi dạo. Lượng nước, độ bền rào và số quả đã mất được giữ nguyên. Quái sẽ không đuổi theo bạn.
 
