@@ -1,3 +1,4 @@
+import { places } from './travel.js'
 import { eastSave, validateEast } from './adventure/east.js'
 import { startFarm, spots } from './farm.js'
 export const saveKey = 'nha-cuoi-suoi:v1'
@@ -34,8 +35,20 @@ export function fresh() {
     hunt: 0,
     east: eastSave(),
     quality: 0,
+    echoes: 0,
+    dawn: false,
+    rain: false,
     stroll: true,
-    trip: { place: 1, x: 0, z: 3, yaw: 0, pitch: -0.09 },
+    trip: {
+      heading: 0,
+      anchored: false,
+      ashore: false,
+      place: 1,
+      x: 0,
+      z: 3,
+      yaw: 0,
+      pitch: -0.09,
+    },
   }
 }
 export function readSave(raw) {
@@ -55,12 +68,18 @@ export function readSave(raw) {
   }
   restore(result, values)
   validateEast(result.east)
+  if (
+    !Number.isInteger(result.echoes) ||
+    result.echoes < 0 ||
+    result.echoes > 63
+  )
+    result.echoes = 0
   if (values?.stroll === undefined && result.east.contract)
     result.stroll = false
   if (
     !Number.isInteger(result.trip.place) ||
     result.trip.place < 0 ||
-    result.trip.place > 3 ||
+    result.trip.place >= places.length ||
     !result.stroll
   )
     result.trip.place = 0

@@ -1,8 +1,9 @@
+import { staticVisibility } from './visibility.js'
 import { sparseIndex, groundIndex } from './scenery.js'
 import { valley } from './valley.js'
 import { stonework, oldWall, roofTiles } from './surfaces.js'
 import { river } from './river.js'
-import { grove } from './grove.js'
+import { grove, cardLevels } from './grove.js'
 import { wood, chalk, landMaterial, mud, skylight } from './surfaces.js'
 import * as T from 'three'
 import {
@@ -57,7 +58,6 @@ export function world(scene, renderer) {
   ss.bias = -0.00019
   ss.normalBias = 0.032
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
 
@@ -126,8 +126,14 @@ export function world(scene, renderer) {
       i % 5 === 0 && Math.abs(z) < 10,
     )
   }
+  const windows = [],
+    houses = [],
+    roofs = []
   function house(x, z, yaw, s = 1) {
     const b = new Batch(scene, x, ground(x, z) - 0.16, z)
+    const slate = new Batch(b.root)
+    const petals = new Batch(b.root),
+      clusters = new Batch(b.root)
     b.root.rotation.y = yaw
     b.root.scale.setScalar(s)
     if (z > -12) wall(x, z, 5.18 * s, 4.12 * s, 5.6 * s, yaw)
@@ -164,6 +170,19 @@ export function world(scene, renderer) {
         )
       b.beam(oak, [0, 3.1, sign * 2], [sign * 1.23, 4.26, sign * 2], 0.14)
       const tilt = Math.atan2(2.84, 2.81)
+      slate.box(
+        0x53535a,
+        sign * 1.44,
+        4.41,
+        0,
+        4.24,
+        0.15,
+        5.16,
+        0,
+        0,
+        -sign * tilt,
+        roofTiles,
+      )
       b.box(dark, sign * 1.4, 4.26, 0, 4.13, 0.2, 5.12, 0, 0, -sign * tilt)
       for (let j = 0; j < 12; j++)
         for (let i = 0; i < 13; i++) {
@@ -195,9 +214,11 @@ export function world(scene, renderer) {
           x = u + range(-0.55, 0.55),
           y = range(1.51, 1.7)
         b.beam(0x41502a, [x, 1.42, 2.28], [x, y, 2.27], 0.008)
+        clusters.ball(hue, x, y, 2.28, 0.044, 0.044, 0.026)
+        clusters.ball(0x547132, x, 1.47, 2.29, 0.065, 0.106, 0.072)
         for (let j = 0; j < 5; j++) {
           const a = (tau * j) / 5
-          b.ball(
+          petals.ball(
             hue,
             x + 0.023 * Math.sin(a),
             y + 0.023 * Math.cos(a),
@@ -206,7 +227,7 @@ export function world(scene, renderer) {
             0.024,
             0.022,
           )
-          b.ball(
+          petals.ball(
             j % 2 ? 0x46592b : 0x677131,
             x + Math.cos(a) * 0.062,
             1.47 + 0.033 * Math.sin(i * j),
@@ -272,7 +293,15 @@ export function world(scene, renderer) {
     b.box(oak, 0, 5.92, 0, 0.24, 0.24, 5.42)
     b.box(stone, -1.58, 5.11, -0.58, 0.68, 2.85, 0.63, 0, 0, 0, oldWall)
     b.box(dark, -1.58, 6.56, -0.58, 0.85, 0.21, 0.82)
-    b.finish()
+    windows.push({ x, z, fine: petals.finish(), coarse: clusters.finish() })
+    const house = b.finish()
+    const proxy = slate.finish().children[0]
+    proxy.visible = false
+    roofs.push([
+      house.children.find((mesh) => mesh.material === roofTiles),
+      proxy,
+    ])
+    houses.push(house, slate.root)
   }
   house(-5.9, -3.35, 0.44)
   house(10, -9, -0.4, 0.83)
@@ -463,12 +492,18 @@ export function world(scene, renderer) {
   barrel(-3.31, 0.39)
   barrel(-3.95, 0.21)
   barrel(3.02, -5.82)
+  const squash = new Batch(scene),
+    smallSquash = new Batch(scene)
   for (let j = 0; j < 7; j++) {
     const x = -3.4 + rand() * 0.95,
       z = 1.6 + j * 0.31
-    pumpkin(details, x, ground(x, z) + 0.22, z, range(0.17, 0.34))
+    const size = range(0.17, 0.34)
+    pumpkin(squash, x, ground(x, z) + 0.22, z, size)
+    pumpkin(smallSquash, x, ground(x, z) + 0.22, z, size, true)
     trunk(x, z, 0.21, 0.46)
   }
+  const fruit = squash.finish(),
+    simpleFruit = smallSquash.finish()
   const [x, z] = field
   details.box(0x633b29, x, 0.055, z, 3.04, 0.21, 2.6)
   for (let i = 0; i < 6; i++)
@@ -486,8 +521,9 @@ export function world(scene, renderer) {
       0,
       mud,
     )
+  const clods = new Batch(scene)
   for (let i = 0; i < 170; i++)
-    details.ball(
+    clods.ball(
       pick([0xba7950, 0x633821, 0x49261b]),
       x + range(-1.43, 1.43),
       0.241,
@@ -620,13 +656,54 @@ export function world(scene, renderer) {
     main.stump(x, ground(x, z) - 0.014, z, s, a)
     trunk(x, z, s * 0.235, s * 0.39)
   }
-  main.finish()
-  details.finish()
+  const specks = clods.finish(false)
+  const buildings = main.finish()
+  const props = details.finish()
   const stones = gravel.finish(false)
-  back.finish(false)
+  const backdrop = back.finish(false)
   const grass = plants.finish(false)
+  const staticBatches = (scene.userData.staticBatches = [
+    terrain,
+    scene.userData.waterGeometry,
+    ...[buildings, props, backdrop, grass, stones].flatMap((group) =>
+      group.children.map((mesh) => mesh.geometry),
+    ),
+  ])
+  scene.userData.cullStatic = staticVisibility(staticBatches)
+  scene.userData.windowDetail = (camera, full) => {
+    for (const { x, z, fine, coarse } of windows) {
+      const radius =
+        ((fine.visible ? 6 : 5) *
+          (simpleFruit.visible ? 0.59 : 1) *
+          camera.zoom) /
+        Math.tan((camera.fov * Math.PI) / 360)
+      fine.visible =
+        full ||
+        (camera.position.x - x) ** 2 + (camera.position.z - z) ** 2 <
+          radius * radius
+      coarse.visible = !fine.visible
+    }
+  }
   // Swap index buffers only on a quality change. Keep all vertices and UVs.
-  const levels = []
+  const levels = [
+    (low) => {
+      fruit.visible = !low
+      simpleFruit.visible = low
+      specks.visible = !low
+    },
+  ]
+  const detailedSoil = land.material
+  const walkingSoil = landMaterial()
+  walkingSoil.normalMap = null
+  levels.push((low) => {
+    land.material = low ? walkingSoil : detailedSoil
+  })
+  levels.push(
+    cardLevels([
+      backdrop,
+      ...scene.userData.crowns.flatMap(({ obj, proxy }) => [obj, proxy]),
+    ]),
+  )
   const fine = terrain.index
   const coarse = new T.Uint16BufferAttribute(groundIndex(124, 128), 1)
   levels.push((low) => terrain.setIndex(low ? coarse : fine))
@@ -636,7 +713,18 @@ export function world(scene, renderer) {
       new full.array.constructor(sparseIndex(full.array, unit, stride)),
       1,
     )
-    levels.push((low) => mesh.geometry.setIndex(low ? light : full))
+    const sparse =
+      unit === 6
+        ? light
+        : new T.BufferAttribute(
+            new full.array.constructor(
+              sparseIndex(full.array, unit, stride * 2),
+            ),
+            1,
+          )
+    levels.push((low, compact) =>
+      mesh.geometry.setIndex(compact ? sparse : low ? light : full),
+    )
   }
   for (const { obj } of scene.userData.crowns)
     for (const mesh of obj.children)
@@ -646,14 +734,76 @@ export function world(scene, renderer) {
       const blade = mesh.material.side === T.DoubleSide
       thin(mesh, blade ? 3 : 60, blade ? 4 : 2)
     }
-  scene.userData.setDetail = (low) => {
+  const water = scene.userData.waterGeometry
+  const fineWater = water.index
+  const lightWater = []
+  // The river bends only along z. Preserve every riverbank sample.
+  for (let z = 0; z < 235; z++)
+    for (let x = 0; x < 16; x += 4) {
+      const i = z * 17 + x
+      lightWater.push(i, i + 17, i + 4, i + 17, i + 21, i + 4)
+    }
+  const ribbon = new T.Uint16BufferAttribute(lightWater, 1)
+  // Static village surfaces share a fixed sun. Keep textures but evaluate
+  // lighting at vertices on constrained devices. Soil keeps contact shadows.
+  const cheap = new Map()
+  for (const group of [
+    ...houses,
+    buildings,
+    props,
+    backdrop,
+    scene.userData.forest,
+    ...scene.userData.crowns.map(({ proxy }) => proxy),
+  ]) {
+    for (const mesh of group.children) {
+      const m = mesh.material
+      if (!m?.isMeshLambertMaterial || m.userData.card || !m.vertexColors)
+        continue
+      if (!cheap.has(m)) {
+        const lit = new T.MeshBasicMaterial({
+          color: m.color,
+          vertexColors: true,
+          map: m.map,
+          side: m.side,
+        })
+        lit.onBeforeCompile = (shader) => {
+          shader.vertexShader = shader.vertexShader.replace(
+            '#include <color_vertex>',
+            `#include <color_vertex>
+            float sunlit = max(0.,dot(normalize(mat3(modelMatrix)*normal),normalize(vec3(10.,10.6,-7.))));
+            vColor.rgb *= vec3(.24,.265,.31) + sunlit*vec3(1.19,.88,.55);`,
+          )
+        }
+        cheap.set(m, lit)
+      }
+      levels.push(
+        (low, compact) => (mesh.material = compact ? cheap.get(m) : m),
+      )
+    }
+  }
+  const treeCards = backdrop.children.filter(
+    (mesh) => mesh.material.userData.card,
+  )
+  scene.userData.setDetail = (low, compact) => {
+    for (const [tiles, proxy] of roofs) {
+      tiles.visible = !compact
+      proxy.visible = !!compact
+    }
+    for (const mesh of treeCards) mesh.visible = !compact
+    scene.userData.forest.visible = !!compact
+    for (const { obj, proxy } of scene.userData.crowns) {
+      proxy.visible = !!compact
+      obj.visible = !compact
+    }
+    water.setIndex(low ? ribbon : fineWater)
     stones.visible = !low
-    for (const set of levels) set(low)
+    for (const set of levels) set(low, compact)
   }
   // Wind displacement is evaluated on the GPU for the batched grass and wheat.
   const wind = { value: 0 }
   for (const part of grass.children) {
     if (part.material.userData.card) continue
+    part.renderOrder = 1
     part.material = part.material.clone()
     part.material.onBeforeCompile = (shader) => {
       shader.uniforms.windTime = wind
@@ -664,6 +814,18 @@ export function world(scene, renderer) {
           '#include <begin_vertex>\ntransformed.x += 0.046 * max(0.,position.y) * sin(2.0*windTime+1.26*position.z+position.x);',
         )
     }
+    // Blade brightness already varies from base to tip in the vertex colors.
+    // Keep the same wind but skip per-pixel lighting on the smallest tier.
+    const detailed = part.material
+    const fieldColor = new T.MeshBasicMaterial({
+      vertexColors: true,
+      side: detailed.side,
+      color: new T.Color(0.89, 0.78, 0.66),
+    })
+    fieldColor.onBeforeCompile = detailed.onBeforeCompile
+    levels.push(
+      (low, compact) => (part.material = compact ? fieldColor : detailed),
+    )
   }
   return (t, growth, angle, f, flash) => {
     gear.visible = f.quest === 0
@@ -744,8 +906,8 @@ function vine(b, a, low) {
   b.add(g, color, ox, h, oz, 1, 1, 1, 0, 0, 0, chalk)
   g.dispose()
 }
-function pumpkin(b, x, y, z, r) {
-  const g = new T.SphereGeometry(1, 48, 16),
+function pumpkin(b, x, y, z, r, simple = false) {
+  const g = new T.SphereGeometry(1, simple ? 20 : 48, simple ? 8 : 16),
     pos = g.attributes.position
   for (let i = 0; i < pos.count; i++) {
     const X = pos.getX(i),

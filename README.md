@@ -6,19 +6,66 @@ Wanderest là game đi cảnh 3D trên trình duyệt. Tìm một khoảng trờ
 
 Tải `index.html` bằng nút **Download raw file** trên GitHub rồi mở bằng trình duyệt hỗ trợ WebGL 2. Có thể chơi ngoại tuyến với riêng tệp này.
 
+[Bàn giao tối ưu hiệu năng và prompt cho Codex](docs/performance-handoff.md)
+
+[Số đo và ảnh so sánh tại Thung lũng Hổ Phách](docs/valley-frame-pacing.md)
+
+[Chơi Wanderest trên web](https://wanderest.vercel.app/) · [Ghi chú bản Đảo Chuông](docs/mirrorlake-tempest.md)
+
+## Mirrorlake · Chèo giữa trời chiều
+
+![Ngắm chiều trên Mirrorlake](docs/mirrorlake-boat.jpg)
+
+Nhấn **O → Mirrorlake**. Bạn bắt đầu trên thuyền, hướng về mặt trời. Hồ có bán kính chèo 31 m. Dãy núi và những căn nhà ven bờ là cảnh nền. Đây là một vùng riêng, phím **L** vẫn mở bưu thiếp nghỉ bên hồ như trước.
+
+| Thao tác | Điều khiển |
+|---|---|
+| Chèo tới, lùi và đổi hướng | W/S và A/D, phím mũi tên hoặc cần cảm ứng |
+| Thả trôi | Buông phím và cần. Thuyền chậm dần theo quán tính rồi trôi theo dòng nước |
+| Giữ vị trí hoặc nhổ neo | Space hoặc nút Thả neo |
+| Ngắm chiều | G hoặc nút Ngắm chiều. Chạm vào cảnh hoặc bấm G lần nữa để trở lại |
+| Đổi giữa góc ngồi và toàn cảnh | I hoặc nút Toàn cảnh |
+| Chụp cảnh hồ | K để tạm dừng thuyền và ẩn thuyền. Chọn Thêm người để chụp cả nhân vật và thuyền. Space trong máy ảnh lưu JPEG |
+
+Xoay góc nhìn bằng chuột hoặc kéo trên màn hình. Bấm R để nhìn lại hướng hoàng hôn. Tải lại trang khi còn trên hồ sẽ giữ vị trí, hướng thuyền, góc nhìn và trạng thái neo. Khi bạn chọn cảnh khác, trò chơi lưu địa điểm mới nhất. Xem [số đo và giới hạn](docs/mirrorlake.md).
+
+### Đảo Chuông và phép thuật
+
+Trên hồ, nhấn **E** để quay mũi thuyền về phía cầu gỗ. Chèo thẳng bằng **W**. Khi nút **Cập bến** sáng, nhấn **E** lần nữa để bước xuống. Đi bộ lên đỉnh đồi tìm vòng đá. Khi muốn quay lại, nhấn **E** để nhìn về cầu, đi tới đầu cầu và nhấn **E** khi nút **Lên thuyền** sáng. Có thể dùng nút trên màn hình và cần cảm ứng thay bàn phím.
+
+- **T** đổi hoàng hôn và bình minh phủ sương. **V** bật hoặc tắt mưa. Nhấn biểu tượng loa để nghe gió, nước, tiếng chim, mưa và tiếng mái chèo.
+- Nhấn **1–4** để tung Hỏa, Băng, Lôi hoặc Phong vào giữa khung hình. Nhấn **Q** để dùng lại. Khi con trỏ tự do, nhấp hoặc chạm vào cảnh để chọn điểm tác động. Giữ và kéo để nhìn. Phím **F** khóa hoặc thả chuột.
+- Thử **Băng → Lôi** trên cùng mặt nước, hoặc tung phép giữa vòng đá khi bật âm thanh. Cây, đá và tinh thể trở lại sau khoảng sáu giây. Cầu và thuyền không bị phá.
+- Tải lại trang khi trên đảo để tiếp tục tại chỗ. Thời điểm và mưa được lưu. Hiệu ứng phép là tạm thời.
+
+[Ảnh và kiểm thử Đảo Chuông](docs/mirrorlake-tempest.md)
+
+![Bình minh trên hồ](docs/island-dawn.jpg)
+
+## Hai lối đi theo tiếng gió
+
+Mở **O**, chọn **Đồng Hoa Gió** hoặc **Rừng Đom Đóm**. Đi dọc đường mòn tới tinh thể vàng. Sau nốt đầu tiên, các đốm sáng sẽ chỉ hai nhánh còn lại. Bật loa trong game để nghe giai điệu khi tìm đủ ba nốt. Dấu ◆ trong danh sách cảnh ghi lại những nốt đã tìm thấy. Bạn có thể đi theo bất kỳ thứ tự nào hoặc bỏ qua cả ba.
+
+Nhấn **K** để cất các tinh thể và đường chỉ dẫn khỏi khung hình. Cối xay gió, vòm đá, bầu trời và âm thanh đều tạo bằng mã trong game, không tải thêm tài nguyên từ mạng.
+
+[Ảnh và số đo của hai đường mòn](docs/wind-trails.md)
+
 ## Tìm góc nhìn
 
-- **O** hoặc nút tên địa điểm mở danh sách cảnh. **M** cũng mở danh sách ở ba vùng trời. Trong làng, M mở bản đồ địa phương.
+- **O** hoặc nút tên địa điểm mở danh sách cảnh. **M** cũng mở danh sách ở năm vùng trời và Mirrorlake. Trong làng, M mở bản đồ địa phương.
 - Dùng **WASD** hoặc cần cảm ứng để đi bộ. Kéo để nhìn quanh, nhấn **R** để đưa góc nhìn về mặc định.
+- Nhấn **U** khi dạo chơi để ẩn toàn bộ giao diện và đi tiếp. Nhấn **U** lần nữa để hiện lại. Trên màn hình cảm ứng, mở máy ảnh rồi chạm vào cảnh để ẩn các nút.
 - **K** hoặc **Chụp ảnh** dừng bước tại chỗ. Kéo để xoay, dùng thanh thu phóng hoặc con lăn, chọn **Thêm người** nếu thích. Chạm vào cảnh hoặc nhấn **U** để ẩn và hiện nút điều khiển.
+- Bật **Lưới ⅓** để căn đường chân trời. Khi có nhân vật, chạm **Người ở giữa** để đổi vị trí sang trái, phải rồi về giữa. Lưới chỉ hiện khi căn ảnh.
 - **Space** hoặc **Lưu ảnh** tải JPEG không có giao diện. Tên tệp ghi địa điểm. **K** hoặc **Esc** để đi tiếp.
+- Khi zoom gần, cùng một khoảng kéo sẽ xoay máy ít hơn. Thoát máy ảnh khôi phục hướng nhìn và tiêu cự lúc đang đi. Máy ảnh trong làng dùng lưới chi tiết kể cả khi bạn chọn Tiết kiệm. JPEG giữ tỉ lệ khung hình với tối đa 2,56 triệu điểm ảnh và hệ số phóng tối đa 2×.
 - **L** mở cảnh nghỉ bên hồ có sẵn ở hai thời điểm, với góc máy riêng và nút **Lưu bưu thiếp**.
 
 ![Mũi Đèn Đỏ lúc chiều xuống](docs/coast.jpg)
 
 ![Đèo Cực Quang](docs/aurora.jpg)
 
-Ba vùng trời là ba đỉnh đồi nhỏ có thể đi bộ. Dãy núi xa, hải đăng và khinh khí cầu là cảnh nền. Chọn **Thung lũng Hổ Phách** để ghé làng. Trò chơi lưu vị trí làng riêng, cùng địa điểm và hướng nhìn gần nhất ở vùng trời. Bản lưu Phiêu lưu cũ tiếp tục ở làng.
+Ba vùng trời đầu có bán kính đi bộ 11,8 m. Hai đường mòn mới mở rộng bán kính lên 22 m. Dãy núi xa, hải đăng và khinh khí cầu là cảnh nền. Chọn **Thung lũng Hổ Phách** để ghé làng. Trò chơi lưu vị trí làng riêng, cùng địa điểm và hướng nhìn gần nhất ở vùng trời. Bản lưu Phiêu lưu cũ tiếp tục ở làng.
 
 ## Các hoạt động tùy chọn trong thung lũng
 
@@ -147,9 +194,11 @@ Va chạm dùng hình tròn và hình chữ nhật xoay trên mặt đất, kế
 
 ## Nguồn và tối ưu
 
+Trong làng, khi dùng mức chi tiết thấp, game tính ánh sáng ở đỉnh của các cụm lá, dùng màu bề mặt cho đất và bỏ bộ lọc tương phản toàn màn hình. Cây vẫn chuyển động và đổ bóng. Ở xa, An và hoa cửa sổ dùng lưới đơn giản hơn. Để dựng lại chỉ mục cho An và người chèo thuyền sau khi thay đổi `assets/rig.bin`, chạy `node npc-lod.mjs` trước khi build. Hai tệp `assets/an-lod.bin` và `assets/traveller-lod.bin` dùng chung đỉnh, xương và trọng số với nhân vật gốc.
+
 - [Boulder 01](https://polyhaven.com/a/boulder_01) của Rico Cilliers, CC0, thuộc bộ [A Verdant Trail](https://blog.polyhaven.com/verdant-trail/) của Poly Haven. Dùng lại dữ liệu quét có sẵn cho đá ven suối. Các công trình được dựng bằng mã.
 - `scan.mjs` xử lý ngoại tuyến mô hình glTF 1K với meshoptimizer, giảm từ 66.122 tam giác còn 720 hoặc 140 tùy vị trí đặt đá. Ảnh màu nén WebP 512 × 512. Hai mức chi tiết được chọn khi dựng cảnh. Để xử lý lại, tải bản glTF 1K ở trang nguồn và đặt glTF, bộ đệm nhị phân cùng ảnh diffuse lần lượt là b.gltf, b.bin và boulder.jpg trong một thư mục, rồi chạy `node scan.mjs <thư-mục>` và `npm run build`. Bản dựng bình thường dùng các tệp đã xử lý trong assets/.
-- [Three.js](https://threejs.org/) theo giấy phép MIT được đóng gói kèm giấy phép. Cảnh dùng lưới gộp, bóng tĩnh ở chế độ tự động, cỏ biến dạng bằng shader và điều chỉnh độ phân giải tự động. Chế độ tự động giới hạn 1.152.000 điểm ảnh, tiết kiệm giới hạn 409.600. Khi máy chậm, game giảm mật độ lá, cỏ, hoa và lưới mặt đất. Chỉ chế độ chi tiết cao bật bóng động và phản chiếu toàn cảnh trên nước. Vẫn có hiệu ứng gợn sóng và màu trời.
+- [Three.js](https://threejs.org/) theo giấy phép MIT được đóng gói kèm giấy phép. Trong thung lũng, chế độ Tự động và Tiết kiệm dùng bóng tĩnh với biên sắc hơn và chỉ gửi các cụm địa hình, cây cỏ và công trình có thể lọt vào góc nhìn khi vẽ cảnh chính. Chi tiết cao giữ bóng mềm và phản chiếu mặt nước. Cảnh dùng lưới gộp, cỏ biến dạng bằng shader và điều chỉnh độ phân giải tự động. Chế độ tự động giới hạn 1.152.000 điểm ảnh, tiết kiệm giới hạn 409.600. Khi máy chậm, game giảm mật độ lá, cỏ, hoa và lưới mặt đất. Chỉ chế độ chi tiết cao bật bóng động và phản chiếu toàn cảnh trên nước. Vẫn có hiệu ứng gợn sóng và màu trời.
 - Vật liệu CC0 từ Poly Haven gồm [Medieval Wood](https://polyhaven.com/a/medieval_wood), [Forest Ground 04](https://polyhaven.com/a/forest_ground_04), [Grass Ground](https://polyhaven.com/a/grass_ground), [Jolcham Oak Bark 01](https://polyhaven.com/a/jolcham_oak_bark_01), [White Plaster Rough 02](https://polyhaven.com/a/white_plaster_rough_02) và [Brown Leather](https://polyhaven.com/a/brown_leather). Các tệp WebP đã nằm trong assets. Để nén lại, dùng `node materials.mjs <thư-mục>` với các ảnh 1K đặt tên theo mẫu `medieval_wood-Diffuse.jpg` và `medieval_wood-nor_gl.jpg`. Các ảnh pháp tuyến chỉ cần cho gỗ, đất rừng và da.
 - Tạo hình lữ khách lấy cảm hứng từ kỹ thuật [loft và sweep của Sculta](https://github.com/wrong-nebula/sculta/blob/main/docs/reference/language-and-formats.md). Mũ phớt gợn sóng, nhành lúa và khăn được dựng trực tiếp trong Three.js. Cảnh nghỉ dùng nhân vật 3D, địa hình gần và phông núi vẽ bằng Canvas. Shader tạo ánh phản chiếu động trên hồ.
 - Người chơi và An dùng SkinnedMesh toàn thân. Mỗi bộ xương có 69 xương, mỗi đỉnh gắn với tối đa 4 xương. Trang phục thân dùng chung bộ xương, tóc và một số phụ kiện gắn vào xương. NPC có chuyển động chờ. Không có hoạt ảnh môi khi nói. Góc thứ nhất dùng mô hình tay riêng.

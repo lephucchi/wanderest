@@ -1,6 +1,17 @@
-import { landscapeView } from './skies.js'
-import { places, moveVisitor, visitPoint, elevation } from './travel.js'
-import { budget, locationName } from './scenery.js'
+import { changeDeck, nearPier, pier, spells, walkIsland } from './islet.js'
+import { mirrorlake } from './mirrorlake.js'
+import { lakeId, launch, anchor, row } from './rowing.js'
+import { landscapeView, atlas as skyNoise } from './skies.js'
+import {
+  discover as findEcho,
+  trailMask,
+  trails,
+  places,
+  moveVisitor,
+  visitPoint,
+  elevation,
+} from './travel.js'
+import { budget, locationName, lookScale, walkingHeight } from './scenery.js'
 import {
   fresh,
   readSave,
@@ -80,8 +91,11 @@ function boot() {
     visitor = null,
     shooting = false,
     portrait = false,
+    framing = 0,
     skyTime = 0
-  let villagePitch = 0.035
+  let villagePitch = 0.035,
+    walkY,
+    walkLens = null
   function loadValley() {
     if (tickWorld) return
     tickWorld = world(scene, renderer)
@@ -146,7 +160,7 @@ function boot() {
     $('inspect').setAttribute('aria-pressed', String(active))
     $('status').hidden = !active
     $('aim').hidden = active
-    renderer.shadowMap.needsUpdate = true
+    if (mode === 2) renderer.shadowMap.needsUpdate = true
   }
   const eye = $('inspect')
   eye.onpointerdown = (e) => {
@@ -160,6 +174,7 @@ function boot() {
     guidePitch = tilt
   }
   function shadowQuality() {
+    renderer.shadowMap.type = mode === 2 ? T.PCFShadowMap : T.BasicShadowMap
     for (const actor of [hero, an]) {
       if (!actor) continue
       actor.root.traverse((obj) => {
@@ -171,8 +186,9 @@ function boot() {
   }
   function resize() {
     shadowQuality()
-    const low = mode === 1 || (mode === 0 && dpr < 0.84)
-    scene.userData.setDetail?.(low)
+    const low = !shooting && (mode === 1 || (mode === 0 && dpr < 0.84))
+    canvas.classList.toggle('lightPass', !vista && low)
+    scene.userData.setDetail?.(low, low && (mode === 1 || dpr < 0.68))
     const pixels = [1152000, 409600, 3600000][mode]
     const scale =
       Math.min(
@@ -184,6 +200,9 @@ function boot() {
       canvas.height !== Math.floor(innerHeight * scale)
     )
       renderer.setDrawingBufferSize(innerWidth, innerHeight, scale)
+    updateLens()
+  }
+  function updateLens() {
     cam.aspect = innerWidth / innerHeight
     cam.fov =
       cam.aspect < 1
@@ -191,15 +210,24 @@ function boot() {
           ? Math.min(110, fov + 27)
           : Math.min(92, fov + 12)
         : fov
-    cam.updateProjectionMatrix()
+    if (portrait && framing)
+      cam.setViewOffset(
+        innerWidth,
+        innerHeight,
+        (framing * innerWidth) / 6,
+        0,
+        innerWidth,
+        innerHeight,
+      )
+    else cam.clearViewOffset()
   }
   resize()
   window.addEventListener('resize', resize)
-  function note(f = 440, len = 0.23) {
+  function note(f = 440, len = 0.23, delay = 0) {
     if (!enabled) return
     const o = sound.createOscillator(),
       g = sound.createGain(),
-      t = sound.currentTime
+      t = sound.currentTime + delay
     o.type = 'sine'
     o.frequency.value = f
     o.connect(g)
@@ -214,6 +242,7 @@ function boot() {
     if (!sound) sound = new AudioContext()
     sound.resume()
     enabled = !enabled
+    if (!enabled) vista?.listen?.(null)
     note(660)
     $('wave').setAttribute(
       'd',
@@ -249,6 +278,7 @@ function boot() {
   function modal(title, info, actions) {
     release()
     if (document.pointerLockElement === canvas) document.exitPointerLock()
+    vista?.quiet?.()
     dialog.replaceChildren()
     const h = document.createElement('h2')
     h.textContent = title
@@ -274,8 +304,16 @@ function boot() {
   function persist() {
     if (erasing || saveWarning) return
     if (vista)
-      Object.assign(state.trip, { x: visitor.x, z: visitor.z, yaw, pitch })
-    else Object.assign(state, { x: p.x, z: p.z, yaw })
+      Object.assign(state.trip, {
+        heading: visitor.heading ?? 0,
+        anchored: visitor.anchored ?? false,
+        ashore: visitor.ashore ?? false,
+        x: visitor.x,
+        z: visitor.z,
+        yaw: walkLens?.yaw ?? yaw,
+        pitch: walkLens?.pitch ?? pitch,
+      })
+    else Object.assign(state, { x: p.x, z: p.z, yaw: walkLens?.yaw ?? yaw })
     const value = JSON.stringify(state)
     if (previous === value) return
     try {
@@ -287,7 +325,10 @@ function boot() {
   }
   window.addEventListener('pagehide', persist)
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) persist()
+    if (document.hidden) {
+      persist()
+      vista?.quiet?.()
+    }
   })
   function resetProgress() {
     modal(
@@ -510,6 +551,7 @@ function boot() {
     keys.delete('mouseGuard')
     keys.delete('block')
     state.stroll = value
+    $('ui').classList.remove('quietWalk')
     tracking = pending = focus.target = null
     Object.assign(combat, fighter())
     monster = current()
@@ -529,6 +571,133 @@ function boot() {
   function lake() {
     if (!dialog.open && !job && !engaged(monster)) chooseRest(false)
   }
+  let spell = 0
+  function cast(kind = spell, x = 0, y = 0) {
+    if (!vista?.draw || watching || shooting || dialog.open) return
+    if (kind !== spell) {
+      spell = kind
+      for (const [i, b] of [...$('runes').children].entries())
+        b.setAttribute('aria-pressed', String(i === spell))
+    }
+    vista.cast(cam, spell, x, y)
+  }
+  spells.forEach((label, i) => {
+    const b = document.createElement('button')
+    b.textContent = i + 1 + ' ' + label
+    b.setAttribute('aria-pressed', String(!i))
+    b.onclick = () => cast(i)
+    $('runes').append(b)
+  })
+  function lakeLabels() {
+    $('moor').hidden = visitor.ashore
+    $('moor').textContent = visitor.anchored ? 'Nhổ neo' : 'Thả neo'
+    $('sunsetView').textContent = state.dawn ? 'Ngắm sớm' : 'Ngắm chiều'
+    $('timeLake').textContent = state.dawn ? 'Bình minh' : 'Hoàng hôn'
+    $('rainLake').setAttribute('aria-pressed', String(state.rain))
+    $('rainLake').textContent = state.rain ? 'Tạnh mưa' : 'Gọi mưa'
+    $('boatCam').textContent = deckView
+      ? visitor.ashore
+        ? 'Góc mắt'
+        : 'Trên thuyền'
+      : 'Toàn cảnh'
+    $('navLake').textContent = visitor.ashore
+      ? 'WASD đi · E về thuyền'
+      : 'W/S chèo · A/D lái · Space neo'
+    pierLabel()
+  }
+  function pierLabel() {
+    const near = nearPier(visitor)
+    const label = near
+      ? visitor.ashore
+        ? 'Lên thuyền'
+        : 'Cập bến'
+      : visitor.ashore
+        ? 'Tìm thuyền'
+        : 'Hướng bến'
+    if ($('dock').textContent !== label) {
+      $('dock').textContent = label
+      $('dock').classList.toggle('near', near)
+    }
+  }
+  function dock() {
+    if (!vista?.draw || shooting || watching) return
+    release()
+    if (changeDeck(visitor)) {
+      yaw = visitor.yaw
+      pitch = 0.12
+      deckView = false
+      lakeLabels()
+      toast(
+        visitor.ashore
+          ? 'Đảo Chuông · 1–4 tung phép, chạm để nhắm'
+          : 'Đã rời bến',
+      )
+      persist()
+      return
+    }
+    yaw = Math.atan2(visitor.x - pier.x, visitor.z - pier.z)
+    pitch = 0.12
+    if (!visitor.ashore) {
+      visitor.heading = yaw
+      visitor.turn = 0
+      if (visitor.anchored) moor()
+    }
+    toast(
+      visitor.ashore
+        ? 'Đi về cầu gỗ để lên thuyền'
+        : 'Chèo thẳng tới cầu gỗ rồi nhấn Cập bến',
+    )
+  }
+  $('dock').onclick = dock
+  for (const [id, key] of [
+    ['rainLake', 'rain'],
+    ['timeLake', 'dawn'],
+  ])
+    $(id).onclick = () => {
+      state[key] = !state[key]
+      lakeLabels()
+      persist()
+    }
+  function moor() {
+    if (!vista?.draw || shooting || dialog.open) return
+    if (visitor.ashore) return
+    anchor(visitor)
+    $('moor').textContent = visitor.anchored ? 'Nhổ neo' : 'Thả neo'
+    toast(visitor.anchored ? 'Đã neo thuyền' : 'Đang thả trôi')
+    persist()
+  }
+  $('moor').onclick = moor
+  $('boatCam').onclick = () => {
+    if (vista?.draw) switchBoatCam()
+  }
+  let deckView = false,
+    watching = false,
+    watchStart = 0
+  function prepareRower() {
+    if (!vista?.draw || !renderer.extensions.has('KHR_parallel_shader_compile'))
+      return
+    const currentLake = vista
+    window.requestIdleCallback?.(() => {
+      if (vista === currentLake && !deckView && !watching && !shooting)
+        renderer.compileAsync(hero.root, cam, currentLake.scene)
+    })
+  }
+  function watchSunset(active) {
+    watching = active
+    release()
+    if (active) {
+      if (locked()) document.exitPointerLock()
+      watchStart = skyTime
+      if (!visitor.anchored) visitor.turn = 0
+      $('ui').classList.remove('quietWalk')
+    }
+    $('ui').hidden = active
+  }
+  $('sunsetView').onclick = () => watchSunset(true)
+  function switchBoatCam() {
+    deckView = !deckView
+    lakeLabels()
+  }
   function travel(id, initial = false) {
     if (!initial) {
       if (!vista) villagePitch = pitch
@@ -536,15 +705,16 @@ function boot() {
     }
     release()
     guideYaw = null
+    hero.setDistant(false)
+    const departing = vista
     if (vista) {
       scene.add(hero.root, hero.shadow)
-      vista.dispose()
       vista = null
     }
     if (id) {
-      visitor = visitPoint(id, state.trip)
-      vista = landscapeView(id)
-      vista.scene.add(hero.root, hero.shadow)
+      visitor = id === lakeId ? launch(state.trip) : visitPoint(id, state.trip)
+      vista = id === lakeId ? mirrorlake(skyNoise()) : landscapeView(id)
+      vista.mark?.(trailMask(id, state.echoes))
       yaw = visitor.yaw
       pitch = visitor.pitch
     } else {
@@ -552,11 +722,26 @@ function boot() {
       yaw = state.yaw
       pitch = villagePitch
     }
+    if (departing) {
+      // Retain common shader programs through the hand-off. The old scene
+      // no longer owns the traveller, so it can be released immediately.
+      if (vista) renderer.compile(vista.scene, cam)
+      departing.dispose()
+    }
+    if (vista) vista.scene.add(hero.root, hero.shadow)
+    prepareRower()
     if (id) state.stroll = true
+    $('ui').classList.remove('quietWalk')
+    walkY = undefined
     state.trip.place = id
     tracking = pending = null
     $('ui').classList.toggle('away', !!vista)
     $('destination').textContent = places[id]
+    $('ui').classList.toggle('afloat', id === lakeId)
+    $('moor').textContent = visitor?.anchored ? 'Nhổ neo' : 'Thả neo'
+    deckView = false
+    $('boatCam').textContent = 'Toàn cảnh'
+    if (id === lakeId) lakeLabels()
     $('toast').style.opacity = 0
     notice = 0
     fov = 71
@@ -565,17 +750,46 @@ function boot() {
     resize()
     update()
     if (!initial) persist()
+    if (id === lakeId)
+      toast(
+        visitor.ashore
+          ? 'Đảo Chuông · Tìm vòng đá trên đỉnh'
+          : visitor.anchored
+            ? 'Thuyền đang neo'
+            : 'E hướng bến · 1–4 tung phép · Bật loa để nghe tiếng hồ',
+      )
+    if (trails[id] && trailMask(id, state.echoes) !== 7)
+      toast(
+        enabled
+          ? 'Lại gần tinh thể vàng để nghe giai điệu'
+          : 'Tìm tinh thể vàng · Bật âm thanh để nghe nhạc',
+      )
+    // Scene creation and shader compilation are not walking frames.
+    last = performance.now()
   }
   function destinations() {
     if (dialog.open || shooting) return
     if (engaged(monster) || job)
       return toast('Chờ xong thao tác hoặc rời giao tranh để đổi cảnh')
+    // Generate the shared sky noise while the destination picker is idle.
+    window.requestIdleCallback?.(() => {
+      if (dialog.open) renderer.initTexture(skyNoise())
+    })
     modal(
       'Bạn muốn đi đâu?',
-      'Chọn bất kỳ nơi nào. Kéo để nhìn quanh, dùng WASD hoặc cần di chuyển để tìm góc chụp.',
+      'Kéo để nhìn quanh. Dùng WASD hoặc cần cảm ứng để đi bộ hay chèo thuyền.',
       [
-        ...[1, 2, 3, 0].map((id) => [
-          places[id] + (id === state.trip.place ? ' · Đang ở đây' : ''),
+        ...[lakeId, 1, 2, 3, 0, 4, 5].map((id) => [
+          places[id] +
+            (trails[id]
+              ? '  ·  ' +
+                trails[id]
+                  .map((_, i) =>
+                    trailMask(id, state.echoes) & (1 << i) ? '◆' : '◇',
+                  )
+                  .join(' ')
+              : '') +
+            (id === state.trip.place ? ' · Đang ở đây' : ''),
           () => {
             if (state.trip.place !== id) travel(id)
           },
@@ -586,10 +800,19 @@ function boot() {
     )
   }
   function photo(active) {
+    if (active) {
+      walkLens = { yaw, pitch, fov }
+      const walker = visitor && vista ? visitor : p
+      if (walker.grounded) walker.vx = walker.vz = 0
+    } else if (walkLens) {
+      ;({ yaw, pitch, fov } = walkLens)
+      walkLens = null
+    }
     release()
     if (locked()) document.exitPointerLock()
     guideYaw = null
     shooting = active
+    if (!vista) resize()
     inspect(false)
     portrait = false
     $('ui').hidden = shooting
@@ -598,7 +821,10 @@ function boot() {
     $('model').setAttribute('aria-pressed', 'false')
     $('model').textContent = 'Thêm người'
     $('lens').value = fov
-    $('finder').classList.remove('clear')
+    $('finder').classList.remove('clear', 'grid')
+    $('grid').setAttribute('aria-pressed', 'false')
+    framing = 0
+    updateFraming()
   }
   function snap() {
     const link = document.createElement('a')
@@ -609,8 +835,17 @@ function boot() {
       renderer.setDrawingBufferSize(innerWidth, innerHeight, scale)
       if (vista) drawView(0)
       else draw(0)
-      link.href = canvas.toDataURL('image/jpeg', 0.95)
-      link.click()
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) return toast('Không lưu được ảnh')
+          const url = URL.createObjectURL(blob)
+          link.href = url
+          link.click()
+          setTimeout(() => URL.revokeObjectURL(url), 30000)
+        },
+        'image/jpeg',
+        0.95,
+      )
       note(720, 0.09)
       $('shutter').animate([{ opacity: 0.25 }, { opacity: 1 }], {
         duration: 350,
@@ -626,12 +861,31 @@ function boot() {
   $('model').onclick = () => {
     portrait = !portrait
     inspect(portrait)
+    updateFraming()
     $('model').setAttribute('aria-pressed', String(portrait))
     $('model').textContent = portrait ? 'Ẩn người' : 'Thêm người'
   }
+  function updateFraming() {
+    $('position').hidden = !portrait
+    $('position').textContent =
+      framing === 1
+        ? 'Người bên trái'
+        : framing === -1
+          ? 'Người bên phải'
+          : 'Người ở giữa'
+    updateLens()
+  }
+  $('position').onclick = () => {
+    framing = framing === 1 ? -1 : framing + 1
+    updateFraming()
+  }
+  $('grid').onclick = () => {
+    const visible = $('finder').classList.toggle('grid')
+    $('grid').setAttribute('aria-pressed', String(visible))
+  }
   $('lens').oninput = () => {
     fov = Number($('lens').value)
-    resize()
+    updateLens()
   }
   $('clear').onclick = () => $('finder').classList.toggle('clear')
   $('pace').onclick = switchPace
@@ -805,6 +1059,7 @@ function boot() {
           hero.dispose()
           hero = person(scene, false, draft)
           if (vista) vista.scene.add(hero.root, hero.shadow)
+          prepareRower()
           shadowQuality()
           persist()
           toast('Đã đổi ngoại hình')
@@ -1304,6 +1559,11 @@ function boot() {
   }
   window.addEventListener('keydown', (e) => {
     if (dialog.open || e.ctrlKey || e.metaKey || e.altKey) return
+    if (watching) {
+      if (e.repeat) return
+      watchSunset(false)
+      if (e.code === 'Escape' || e.code === 'KeyG') return
+    }
     if (e.code === 'KeyK' && !e.repeat) return photo(!shooting)
     if (shooting) {
       if (e.code === 'Escape') photo(false)
@@ -1315,8 +1575,24 @@ function boot() {
       return
     }
     if (e.code === 'KeyO' && !e.repeat) return destinations()
+    // Avoid immediately closing the settings dialog opened by this Escape.
+    if (e.code === 'Escape' && !locked()) e.preventDefault()
+    if (e.code === 'KeyU' && !e.repeat && state.stroll) {
+      $('ui').classList.toggle('quietWalk')
+      return
+    }
     if (vista) {
       if (e.code === 'Space') e.preventDefault()
+      if (vista.draw && !e.repeat) {
+        if (e.code === 'KeyE') return dock()
+        if (e.code === 'KeyT') return $('timeLake').click()
+        if (e.code === 'KeyV') return $('rainLake').click()
+        if (e.code === 'KeyQ') return cast()
+        if (/^Digit[1-4]$/.test(e.code)) return cast(Number(e.code.at(-1)) - 1)
+        if (e.code === 'KeyG') return watchSunset(true)
+        if (e.code === 'Space') return moor()
+        if (e.code === 'KeyI') return switchBoatCam()
+      }
       if (!e.repeat) {
         if (e.code === 'KeyM') return destinations()
         if (e.code === 'KeyL') return lake()
@@ -1325,7 +1601,7 @@ function boot() {
         if (e.code === 'Escape') return settings()
         if (e.code === 'KeyR') {
           yaw = 0
-          pitch = -0.09
+          pitch = vista.draw ? 0.11 : -0.09
           fov = 71
           resize()
         }
@@ -1435,10 +1711,11 @@ function boot() {
     if (locked()) guideYaw = null
   })
   function orbit(x, y) {
-    if (focus.target) return
+    if (watching || (focus.target && !shooting)) return
     guideYaw = null
-    yaw -= x * 0.0024
-    pitch = clamp(pitch + y * 0.0024, -1.37, 1.42)
+    const speed = lookScale(fov)
+    yaw -= x * speed
+    pitch = clamp(pitch + y * speed, -1.37, 1.42)
   }
   canvas.oncontextmenu = (e) => e.preventDefault()
   canvas.onmousedown = (e) => {
@@ -1455,6 +1732,8 @@ function boot() {
     if (locked()) orbit(e.movementX, e.movementY)
   })
   canvas.onpointerdown = (e) => {
+    if (watching) return watchSunset(false)
+    if (locked() && vista?.draw && !shooting && e.button === 0) return cast()
     if (locked() || e.button !== 0 || drag) return
     canvas.setPointerCapture(e.pointerId)
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
@@ -1472,9 +1751,17 @@ function boot() {
   canvas.onpointerup = (e) => {
     if (!drag || e.pointerId !== drag.id) return
     const tap =
-      !drag.moved && e.button === 0 && (shooting || e.pointerType === 'mouse')
+      !drag.moved &&
+      e.button === 0 &&
+      (shooting || vista?.draw || e.pointerType === 'mouse')
     drag = null
     if (shooting && tap) $('finder').classList.toggle('clear')
+    else if (tap && vista?.draw)
+      cast(
+        spell,
+        (2 * e.clientX) / innerWidth - 1,
+        1 - (2 * e.clientY) / innerHeight,
+      )
     else if (tap && !locked() && !shooting) toggleMouse()
   }
   canvas.onlostpointercapture = (e) => {
@@ -1485,7 +1772,7 @@ function boot() {
     if (shooting) {
       fov = clamp(fov + e.deltaY * 0.035, 28, 88)
       $('lens').value = fov
-      resize()
+      updateLens()
     } else if (inspecting)
       distance = clamp(
         distance + e.deltaY * (e.deltaMode ? 0.18 : 0.0028),
@@ -1494,7 +1781,7 @@ function boot() {
       )
     else {
       fov = clamp(fov + e.deltaY * 0.031, 47, 86)
-      resize()
+      updateLens()
     }
   }
   const holding = () => keys.has('mouseGuard') || keys.has('block')
@@ -1629,6 +1916,7 @@ function boot() {
   let lastDepth = -1,
     npcTurn = 0.58,
     lastHint = ''
+  const npcBounds = new T.Sphere(new T.Vector3(npc.x, npc.y + 1, npc.z), 1.6)
   function draw(dt) {
     const visibleMonster = state.stroll ? null : monster
     paintMonster(visibleMonster, p, clock)
@@ -1650,15 +1938,17 @@ function boot() {
     npcTurn +=
       Math.atan2(Math.sin(gaze - npcTurn), Math.cos(gaze - npcTurn)) *
       (1 - Math.exp(-dt * 4.5))
-    an.root.visible = an.shadow.visible = dist(p, npc) < 16
-    if (an.root.visible) an.pose(clock, dt, npc, npcTurn)
     const block = holding() && !job
     const pace = clamp(Math.hypot(p.vx, p.vz) * 0.32, 0, 1)
     const bend = job ? Math.sin((Math.PI * job) / span) : 0
     const motion = job ? clip : jumpAge < 0.72 ? 'jump' : null
+    walkY =
+      state.stroll && p.grounded && !reducedMotion.matches && !shooting
+        ? walkingHeight(walkY ?? p.y, p.y, dt)
+        : p.y
     cam.position.set(
       p.x,
-      p.y +
+      walkY +
         1.586 +
         (state.stroll || reducedMotion.matches
           ? 0
@@ -1719,7 +2009,9 @@ function boot() {
           break
         }
       }
-      boom = Math.min(reach, boom + (reach - boom) * (1 - Math.exp(-dt * 10)))
+      boom = shooting
+        ? reach
+        : Math.min(reach, boom + (reach - boom) * (1 - Math.exp(-dt * 10)))
       cam.position.set(p.x + vx * boom, height + vy * boom, p.z + vz * boom)
       cam.rotation.set(-tilt, yaw + shoulder * 0.56, 0, 'YXZ')
       if (boom < 0.64) {
@@ -1735,66 +2027,86 @@ function boot() {
     cam.updateMatrixWorld()
     targetHud(monster, focus, cam, marker)
 
-    const [key, tip] = objective(),
-      spot =
-        key === 'hunt' && p.x < 8.6
-          ? {
-              x: 6.11,
-              z: -3.33,
-              aim: [p.x < 3.3 ? 3.5 : 8.8, -3.33],
-              label: 'Qua cầu',
-            }
-          : spots[key],
-      aim = spot.aim
-    marker
-      .set(
-        aim[0],
-        ground(...aim) +
-          (key === 'trade' || key === 'practice' ? 2.06 : 1.31) +
-          Math.sin(clock * 3) * 0.065,
-        aim[1],
+    if (!shooting) {
+      const [key, tip] = objective()
+      if (!state.stroll || tracking) {
+        const spot =
+            key === 'hunt' && p.x < 8.6
+              ? {
+                  x: 6.11,
+                  z: -3.33,
+                  aim: [p.x < 3.3 ? 3.5 : 8.8, -3.33],
+                  label: 'Qua cầu',
+                }
+              : spots[key],
+          aim = spot.aim
+        marker
+          .set(
+            aim[0],
+            ground(...aim) +
+              (key === 'trade' || key === 'practice' ? 2.06 : 1.31) +
+              Math.sin(clock * 3) * 0.065,
+            aim[1],
+          )
+          .project(cam)
+        $('tag').hidden = !!fighting
+        const behind = marker.z > 1
+        $('tag').style.left =
+          clamp(
+            (behind ? (marker.x > 0 ? 0 : 1) : marker.x * 0.5 + 0.5) *
+              innerWidth,
+            46,
+            innerWidth - 46,
+          ) + 'px'
+        $('tag').style.top =
+          clamp(
+            (behind ? 0.56 : 0.5 - marker.y * 0.5) * innerHeight,
+            119,
+            innerHeight - 80,
+          ) + 'px'
+        const meters = Math.round(dist(p, spot))
+        const label = meters > 2 ? spot.label + ' · ' + meters + ' m' : ''
+        if ($('label').textContent !== label) $('label').textContent = label
+      }
+      const close =
+        tracking && pending && dist(p, spots[key]) <= 1.65 ? tracking : nearby()
+      $('action').hidden = !close || !!fighting || !!combat.practice
+      const hint = job
+        ? 'Đang thực hiện…'
+        : close === key
+          ? tip
+          : sites[close]?.label ||
+            {
+              garden: 'Chăm vườn',
+              wood: 'Nhặt gỗ',
+              practice: state.stroll ? 'Ghé sân tập' : 'Tập ra đòn · P tập đỡ',
+              quarry: 'Lấy đá',
+              plot: 'Xây nhà',
+              trade: 'Gặp An',
+              gear: 'Lấy bánh răng',
+              mill: 'Sửa guồng',
+              tower: 'Đọc bia',
+              shrine: 'Mở ấn',
+            }[close] ||
+            ''
+      if (lastHint !== hint) $('hint').textContent = lastHint = hint
+    }
+    // Reflections and shadow maps need geometry outside the camera.
+    const frustum = scene.userData.cullStatic(
+      mode === 2 || renderer.shadowMap.needsUpdate ? null : cam,
+    )
+    an.root.visible = an.shadow.visible =
+      dist(p, npc) < 16 && (!frustum || frustum.intersectsSphere(npcBounds))
+    const full = shooting || mode === 2
+    scene.userData.windowDetail(cam, full)
+    if (an.root.visible) {
+      an.setDistant(
+        !full &&
+          dist(cam.position, npc) * Math.tan((cam.fov * Math.PI) / 360) > 2.75,
       )
-      .project(cam)
-    $('tag').hidden = !!fighting
-    const behind = marker.z > 1
-    $('tag').style.left =
-      clamp(
-        (behind ? (marker.x > 0 ? 0 : 1) : marker.x * 0.5 + 0.5) * innerWidth,
-        46,
-        innerWidth - 46,
-      ) + 'px'
-    $('tag').style.top =
-      clamp(
-        (behind ? 0.56 : 0.5 - marker.y * 0.5) * innerHeight,
-        119,
-        innerHeight - 80,
-      ) + 'px'
-    const meters = Math.round(dist(p, spot))
-    const label = meters > 2 ? spot.label + ' · ' + meters + ' m' : ''
-    if ($('label').textContent !== label) $('label').textContent = label
-    const close =
-      tracking && pending && dist(p, spot) <= 1.65 ? tracking : nearby()
-    $('action').hidden = !close || !!fighting || !!combat.practice
-    const hint = job
-      ? 'Đang thực hiện…'
-      : close === key
-        ? tip
-        : sites[close]?.label ||
-          {
-            garden: 'Chăm vườn',
-            wood: 'Nhặt gỗ',
-            practice: state.stroll ? 'Ghé sân tập' : 'Tập ra đòn · P tập đỡ',
-            quarry: 'Lấy đá',
-            plot: 'Xây nhà',
-            trade: 'Gặp An',
-            gear: 'Lấy bánh răng',
-            mill: 'Sửa guồng',
-            tower: 'Đọc bia',
-            shrine: 'Mở ấn',
-          }[close] ||
-          ''
-    if (lastHint !== hint) $('hint').textContent = lastHint = hint
-    scene.userData.renderWater(clock, mode === 2 ? 2 : 1)
+      an.pose(clock, dt, npc, npcTurn)
+    }
+    scene.userData.renderWater(clock, mode === 2 ? 2 : 1, shooting)
     if (mode === 2 && clock - lastDepth > 0.12) {
       renderer.shadowMap.needsUpdate = true
       lastDepth = clock
@@ -1834,8 +2146,35 @@ function boot() {
   }
   function drawView(dt) {
     const v = visitor
+    if (vista.draw) {
+      const third = shooting ? portrait : deckView || watching
+      const t = skyTime - watchStart
+      hero.setDistant(!shooting && third && mode !== 2)
+      vista.draw(
+        renderer,
+        cam,
+        hero,
+        v,
+        skyTime,
+        dt,
+        watching ? 0.06 + 0.095 * Math.sin(t * 0.093) : yaw,
+        watching ? -0.045 + 0.023 * Math.sin(t * 0.17) : pitch,
+        shooting,
+        third,
+        mode === 1 || (mode === 0 && dpr < 0.84),
+        watching,
+        state,
+        reducedMotion.matches,
+      )
+      if (enabled) vista.listen(sound, v, state)
+      return
+    }
     hero.root.visible = hero.shadow.visible = portrait
-    cam.position.set(v.x, v.y + 1.59, v.z)
+    walkY =
+      reducedMotion.matches || shooting
+        ? v.y
+        : walkingHeight(walkY ?? v.y, v.y, dt)
+    cam.position.set(v.x, walkY + 1.59, v.z)
     cam.rotation.set(-pitch, yaw, 0, 'YXZ')
     if (portrait) {
       hero.pose(skyTime, dt, { ...v, vx: 0, vz: 0 }, yaw + Math.PI)
@@ -1854,7 +2193,7 @@ function boot() {
       )
       cam.rotation.set(-tilt, yaw, 0, 'YXZ')
     }
-    vista.animate(cam, skyTime)
+    vista.animate(cam, skyTime, shooting)
     renderer.render(vista.scene, cam)
   }
   function frame(now) {
@@ -1877,8 +2216,41 @@ function boot() {
     if (vista) {
       if (!reducedMotion.matches) skyTime += dt
       if (!shooting) {
-        const { dx, dz } = direction()
-        moveVisitor(visitor, state.trip.place, dx, dz, dt)
+        const id = state.trip.place
+        if (id === lakeId) {
+          const axis = (a, b) => +(keys.has(a) || keys.has(b))
+          const forward =
+            axis('KeyW', 'ArrowUp') - axis('KeyS', 'ArrowDown') - stick.z
+          const turn =
+            axis('KeyD', 'ArrowRight') - axis('KeyA', 'ArrowLeft') + stick.x
+          if (visitor.ashore) {
+            const { dx, dz } = direction()
+            walkIsland(visitor, watching ? 0 : dx, watching ? 0 : dz, dt)
+            vista.avoid(visitor)
+          } else
+            yaw += row(
+              visitor,
+              watching ? 0 : forward,
+              watching ? 0 : turn,
+              dt,
+              reducedMotion.matches,
+            )
+          pierLabel()
+        } else {
+          const { dx, dz } = direction()
+          moveVisitor(visitor, id, dx, dz, dt)
+        }
+        const echo = findEcho(id, visitor.x, visitor.z, state.echoes)
+        if (echo) {
+          state.echoes = echo.found
+          const mask = trailMask(id, state.echoes)
+          vista.mark(mask)
+          if (mask === 7)
+            trails[id].forEach(([, , , tone], i) => note(tone, 1.2, i * 0.32))
+          else note(echo.tone, 0.82)
+          toast(mask === 7 ? 'Ba nốt nhạc · ' + places[id] : echo.name)
+          persist()
+        }
         advance(f, dt, state.stroll)
         clock += dt
         if (clock - lastSave > 1) {
@@ -1897,7 +2269,7 @@ function boot() {
     elapsed += seconds
     if (elapsed >= (fps === 0 ? 1 : 2)) {
       fps = Math.round(frames / elapsed)
-      if (mode === 0 && frames > 1) {
+      if (!shooting && mode === 0 && frames > 1) {
         const old = dpr
         dpr = budget(mode, dpr, fps)
         if (old !== dpr) resize()

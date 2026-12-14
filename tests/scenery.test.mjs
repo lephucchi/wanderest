@@ -7,7 +7,29 @@ import {
   budget,
   locationName,
   groundIndex,
+  walkingHeight,
+  lookScale,
 } from '../src/scenery.js'
+
+test('walking follows small slopes independently of display refresh rate', () => {
+  const simulate = (hz) => {
+    let height = 0
+    for (let i = 0; i < hz / 6; i++)
+      height = walkingHeight(height, 0.22, 1 / hz)
+    return height
+  }
+  assert.ok(Math.abs(simulate(30) - simulate(120)) < 1e-6)
+  assert.ok(simulate(60) > 0.19 && simulate(60) < 0.22)
+  assert.equal(walkingHeight(0, 2, 1 / 60), 2)
+  assert.equal(walkingHeight(0, 0.18, 0), 0.18)
+})
+
+test('zooming in slows panning without accelerating wide views', () => {
+  assert.equal(lookScale(71), 0.0024)
+  assert.equal(lookScale(88), lookScale(71))
+  assert.ok(lookScale(28) > 0 && lookScale(28) < lookScale(47))
+  assert.ok(lookScale(47) < lookScale(71))
+})
 
 test('walkers can leave both varieties unattended without losing fruit or supplies', () => {
   for (const seed of ['early', 'amber']) {

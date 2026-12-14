@@ -56,20 +56,40 @@ export function river(scene, renderer) {
     }),
   )
   scene.add(mesh)
+  scene.userData.waterGeometry = geometry
+  geometry.computeBoundingBox()
+  geometry.boundingBox.expandByScalar(0.04)
+  const frustum = new T.Frustum(),
+    view = new T.Matrix4(),
+    previous = new T.Matrix4()
   let last = -1
   const look = new T.Vector3(),
     plane = new T.Plane(),
     clip = new T.Vector4(),
     q = new T.Vector4()
   // Oblique clipping keeps the submerged bank out of the reflected scene.
-  return (time, quality) => {
+  return (time, quality, shooting = false) => {
     u.t.value = time
     const cam = scene.userData.cam
     if (quality === 1) {
       u.useMirror.value = 0
       return
     }
-    if (time - last < (quality === 2 ? 0.044 : 0.1)) return
+    view.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+    // The clock stops in photo mode. A pan or crop still changes the mirror.
+    if (
+      u.useMirror.value &&
+      time - last < 0.044 &&
+      (!shooting || previous.equals(view))
+    )
+      return
+    if (
+      !frustum.setFromProjectionMatrix(view).intersectsBox(geometry.boundingBox)
+    ) {
+      u.useMirror.value = 0
+      return
+    }
+    previous.copy(view)
     last = time
     mirror.position.copy(cam.position)
     mirror.position.y = level * 2 - cam.position.y
