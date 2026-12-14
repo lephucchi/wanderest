@@ -1,5 +1,5 @@
 export const sites = {
-  grove: { x: 11, z: -9, label: 'Đọc dấu chân trong rừng' },
+  grove: { x: 13.55, z: -9.6, label: 'Đọc dấu chân trong rừng' },
   arch: { x: 18, z: 2, label: 'Xem bia dưới vòm đá' },
   cave: { x: 18, z: -10, label: 'Mở rương trong hang' },
   cache: { x: 11, z: 16, label: 'Tìm dưới đám nấm' },
@@ -31,6 +31,7 @@ export function validateEast(e) {
   if (e.contract < 2 || e.wins & (1 << (e.contract - 2))) e.contract = 0
 }
 export function nextClue(e) {
+  if (e.opened === 3) return 'Đã tìm thấy cả hai rương ở bờ đông.'
   if (e.opened & 1) return 'Rương đã mở · Phía nam đền còn một vòng nấm'
   if (!(e.clues & 1))
     return 'Qua cầu, rẽ trái đến rừng thông phía bắc. Tìm dấu chân bên đèn xanh.'

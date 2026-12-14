@@ -11,7 +11,21 @@ import {
 import { region } from './region.js'
 import { tend, next, duration, advance, spots } from './farm.js'
 import { equipment } from './views.js'
-import { attack, tick, reward, spawn, dens, distance as dist } from './hunt.js'
+import { fighter, begin, dodge, advanceFighter } from './combat/fighter.js'
+import { battleHud } from './combat/hud.js'
+import { landmarks } from './adventure/landmarks.js'
+import { sites, eat } from './adventure/east.js'
+import { expedition } from './adventure/journal.js'
+import {
+  attack,
+  encounter,
+  engaged,
+  tick,
+  reward,
+  spawn,
+  dens,
+  distance as dist,
+} from './hunt.js'
 import { mask } from './beast.js'
 import * as T from 'three'
 import { world, villager } from './world.js'
@@ -74,7 +88,13 @@ function boot() {
     job = 0,
     flash = 0,
     notice = 0
-  let monster = spawn(state.hunt),
+  const east = state.east,
+    renderEast = landmarks(scene, east)
+  const current = () =>
+    east.contract ? encounter(east.contract) : spawn(state.hunt)
+  const combat = fighter()
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  let monster = current(),
     health = 100
   const paintMonster = mask(scene)
   let mode = state.quality,
@@ -320,10 +340,14 @@ function boot() {
     if (job || dialog.open) return
     pending = null
     tracking = null
-    const tasks = []
+    const tasks = [['Dấu tích bờ đông · J', openEast]]
     if (monster)
       tasks.push([
-        'Săn ' + monster.label + ' · Bờ đông ' + (state.hunt + 1) + '/2',
+        'Săn ' +
+          monster.label +
+          (east.contract
+            ? ' · Tự chọn'
+            : ' · Bờ đông ' + (state.hunt + 1) + '/2'),
         trackHunt,
       ])
     if (state.story < 3) {
@@ -626,7 +650,7 @@ function boot() {
   function settings() {
     modal(
       'Wanderest',
-      'WASD di chuyển · Shift chạy · E tương tác gần. M chọn điểm đến, tự đi theo dấu vàng. Qua cầu phía đông săn quái. Q hoặc chuột trái tấn công, giữ chuột phải để đỡ, Space nhảy né. F thả chuột, I giữ để xem nhân vật, B sổ tay.',
+      'WASD di chuyển · Shift chạy · E tương tác gần. M chọn điểm đến, tự đi theo dấu vàng. Qua cầu phía đông săn quái. Q đánh nhẹ, T đánh mạnh, X né, chuột phải đỡ. J xem nhiệm vụ bờ đông, V ăn súp. F thả chuột, I giữ để xem nhân vật, B sổ tay.',
       [
         ['Tiếp tục'],
         [
@@ -655,9 +679,9 @@ function boot() {
   $('settings').onclick = settings
   function update() {
     const [, hint] = objective()
-    $('guardXP').textContent = f.trained + ' / 3'
+    $('guardXP').textContent = f.trained + east.xp + ' / 15'
     $('farmXP').textContent = f.xp + ' XP'
-    $('orange').style.width = (f.trained / 3) * 100 + '%'
+    $('orange').style.width = ((f.trained + east.xp) / 15) * 100 + '%'
     $('green').style.width = Math.min(100, f.xp * 10) + '%'
     $('objective').textContent =
       (f.phase === 'grow'
@@ -684,9 +708,10 @@ function boot() {
       return
     }
     if (key === 'sell' || key === 'give') {
+      east.wins = 0
       if (state.hunt === 2) {
         state.hunt = 0
-        monster = spawn(0)
+        monster = current()
         setDen()
       }
       state.rest = 'choose'
@@ -719,7 +744,7 @@ function boot() {
     renderer.shadowMap.needsUpdate = true
   }
   function setDen() {
-    const den = dens[state.hunt]
+    const den = dens[monster.index]
     spots.hunt = { ...den, aim: [den.x, den.z] }
   }
   function trackHunt() {
@@ -809,9 +834,28 @@ function boot() {
     else if (f.fence < 35) apply('fix')
     else journal()
   }
+  const eastMenu = expedition(
+    state,
+    modal,
+    (message) => {
+      toast(message)
+      persist()
+      update()
+    },
+    (index) => {
+      east.contract = index
+      monster = current()
+      tracking = pending = null
+      if (monster) trackHunt()
+      persist()
+    },
+  )
+  function openEast() {
+    if (!dialog.open && !job) eastMenu.journal(monster)
+  }
   function action() {
     if (dialog.open || job || !p.grounded) return
-    if (monster && monster.phase !== 'idle') return
+    if (engaged(monster) || combat.roll) return
     if (
       tracking &&
       tracking !== 'hunt' &&
@@ -826,6 +870,7 @@ function boot() {
       toast('Hãy đến gần điểm tương tác · WASD')
       return
     }
+    if (sites[key]) return eastMenu.inspect(key)
     if (key === 'practice') {
       strike()
       return
@@ -839,7 +884,10 @@ function boot() {
     }
     task(key)
   }
+  const eastKeys = Object.keys(sites)
   function nearby() {
+    if (p.x > 9)
+      for (const id of eastKeys) if (dist(p, sites[id]) <= 1.65) return id
     const key = next(f)[0]
     if (dist(p, spots[key]) <= 1.65) return key
     const ids = ['garden', 'wood', 'practice', 'plot', 'quarry']
@@ -903,19 +951,27 @@ function boot() {
     )
   }
   $('book').onclick = journal
-  function strike() {
+  function strike(heavy = false) {
     if (job || !p.grounded || dialog.open) return
-    play('strike', 0.49)
-    const hit = attack(monster, p, yaw)
+    const swing = begin(combat, heavy)
+    if (!swing) return
+    play('strike', swing.duration)
+    note(heavy ? 146 : 245, 0.07)
+  }
+  function impact(swing) {
+    const hit = attack(monster, p, yaw, swing, pitch)
     if (hit) {
-      note(hit === 2 ? 480 : 325, 0.11)
+      combat.shake = swing.heavy ? 0.14 : 0.075
+      note(swing.counter ? 710 : hit >= 2 ? 480 : 325, 0.11)
       if (reward(state, monster)) {
         toast(
           monster.label +
             ' đã tan · ' +
-            (state.hunt === 1 ? '+6 xu, +2 đá' : '+14 xu, +4 đá'),
+            (monster.index === 1
+              ? '+14 xu, +4 đá, +2 mảnh linh'
+              : '+6 xu, +2 đá, +1 mảnh linh'),
         )
-        monster = spawn(state.hunt)
+        monster = current()
         if (monster) {
           setDen()
           tracking = 'hunt'
@@ -941,8 +997,25 @@ function boot() {
       update()
     }
   }
+  function evade() {
+    if (job || dialog.open || !p.grounded) return
+    const { dx, dz } = direction()
+    if (dodge(combat, dx, dz, yaw)) note(190, 0.09)
+  }
+  function heal() {
+    if (dialog.open) return
+    const next = eat(east, health)
+    if (next === health)
+      return toast(health === 100 ? 'Máu đã đầy' : 'J · Nấu súp sau khi hái bí')
+    health = next
+    persist()
+    note(660)
+  }
+  $('heavy').onclick = () => strike(true)
+  $('evade').onclick = evade
+  $('soup').onclick = heal
   function jump() {
-    if (p.grounded && !job) {
+    if (p.grounded && !job && !combat.roll) {
       jumpAge = 0
       p.vy = 5.75
       p.grounded = false
@@ -980,6 +1053,10 @@ function boot() {
     if (e.code === 'Space') e.preventDefault()
     keys.add(e.code)
     if (!e.repeat) {
+      if (e.code === 'KeyJ') openEast()
+      if (e.code === 'KeyT') strike(true)
+      if (e.code === 'KeyX') evade()
+      if (e.code === 'KeyV') heal()
       if (e.code === 'KeyE') action()
       if (e.code === 'Space') jump()
       if (e.code === 'KeyR') resetCam()
@@ -1103,6 +1180,16 @@ function boot() {
     }
   }
   const holding = () => keys.has('mouseGuard') || keys.has('block')
+  function direction() {
+    const move = (a, b) => +(keys.has(a) || keys.has(b))
+    const x = move('KeyD', 'ArrowRight') - move('KeyA', 'ArrowLeft') + stick.x
+    const z = move('KeyS', 'ArrowDown') - move('KeyW', 'ArrowUp') + stick.z
+    return movement(x, z, yaw, {
+      working: job > 0 && clip !== 'strike',
+      blocking: holding(),
+      sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
+    })
+  }
   function step(dt) {
     jumpAge += dt
     const oldLoss = f.loss,
@@ -1127,15 +1214,23 @@ function boot() {
     job = Math.max(0, job - dt)
     flash = Math.max(0, flash - dt)
     if (notice > 0 && (notice -= dt) <= 0) $('toast').style.opacity = 0
-    const move = (a, b) => +(keys.has(a) || keys.has(b))
-    const x = move('KeyD', 'ArrowRight') - move('KeyA', 'ArrowLeft') + stick.x
-    const z = move('KeyS', 'ArrowDown') - move('KeyW', 'ArrowUp') + stick.z
-    let { dx, dz } = movement(x, z, yaw, {
-      working: job > 0 && clip !== 'strike',
-      blocking: holding(),
-      sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
-    })
-    if (x || z) guideYaw = null
+    const swing = advanceFighter(
+      combat,
+      dt,
+      holding() && !job,
+      Math.floor(east.xp / 2),
+    )
+    if (swing) impact(swing)
+    let { dx, dz } = direction()
+    if (combat.roll) {
+      const speed = 5 + combat.roll * 20
+      dx = combat.vx * speed
+      dz = combat.vz * speed
+    } else if (job && clip === 'strike') {
+      dx *= 0.43
+      dz *= 0.43
+    }
+    if (dx || dz) guideYaw = null
     if (guideYaw !== null) {
       const s = 1 - Math.exp(-dt * 7)
       yaw += Math.atan2(Math.sin(guideYaw - yaw), Math.cos(guideYaw - yaw)) * s
@@ -1151,22 +1246,31 @@ function boot() {
         holding() && !job,
         yaw,
         tracking === 'hunt',
+        combat,
       )
-      if (loss < 0) toast('Đỡ thành công · Phản công!')
+      if (loss < 0) {
+        combat.shake = 0.09
+        note(loss === -2 ? 840 : 390, 0.13)
+        if (loss === -2) east.xp = Math.min(12, east.xp + 1)
+        toast(loss === -2 ? 'Đỡ hoàn hảo · Q phản công!' : 'Đỡ thành công')
+      }
       if (loss > 0) {
         health -= loss
+        combat.shake = 0.2
         note(105, 0.17)
         $('wound').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 480 })
         if (health <= 0) {
           Object.assign(p, body(-0.36, 3.85))
           health = 100
-          monster = spawn(state.hunt)
+          monster = current()
+          Object.assign(combat, fighter())
+          job = 0
           toast('Bạn đã kiệt sức · Trở về vườn, giữ nguyên vật phẩm')
           persist()
         }
       }
-      if (monster.phase === 'idle') health = Math.min(100, health + dt * 6)
     }
+    if (!engaged(monster)) health = Math.min(100, health + dt * 6)
     phase += Math.hypot(p.vx, p.vz) * dt * 3.18
     growth +=
       ((f.phase === 'grow'
@@ -1183,36 +1287,8 @@ function boot() {
     lastHint = ''
   function draw(dt) {
     paintMonster(monster, p, clock)
-    const fighting = monster && monster.phase !== 'idle'
-    $('battle').hidden = !fighting
-    $('hunt').hidden = !monster || !!fighting
-    const title = state.hunt ? 'G · Săn Chúa Rễ' : 'G · Săn Nanh Sương qua cầu'
-    if ($('hunt').textContent !== title) $('hunt').textContent = title
-    if (fighting) {
-      const line =
-        monster.label +
-        '  ' +
-        monster.hp +
-        '/' +
-        monster.max +
-        '   ·   Bạn ' +
-        Math.ceil(health) +
-        ' HP'
-      if ($('vital').textContent !== line) $('vital').textContent = line
-      const cue =
-        monster.phase === 'wind'
-          ? 'Né hoặc giữ chuột phải để đỡ'
-          : monster.index && !monster.open
-            ? 'Giáp rễ · Né hoặc đỡ để phá giáp'
-            : monster.phase === 'recover'
-              ? 'Phản công ×2 · Q hoặc chuột trái'
-              : 'Nhắm vào quái · Q hoặc chuột trái'
-      $('wind').style.transform =
-        'scaleX(' +
-        (monster.phase === 'wind' ? 1 - monster.timer / monster.wind : 0) +
-        ')'
-      if ($('cue').textContent !== cue) $('cue').textContent = cue
-    }
+    renderEast(p)
+    const fighting = battleHud(monster, combat, health, east.soup)
     landscape(clock)
     tickWorld(clock, growth, waterWheel.angle, f, flash)
     const gaze =
@@ -1259,9 +1335,10 @@ function boot() {
         motion,
         job ? 1 - job / span : jumpAge / 0.72,
       )
-      const tilt = clamp(pitch + 0.19, -0.21, 1.16)
-      const vx = Math.sin(yaw) * Math.cos(tilt),
-        vz = Math.cos(yaw) * Math.cos(tilt),
+      const tilt = clamp(pitch + (fighting ? 0.32 : 0.19), -0.21, 1.16)
+      const shoulder = fighting ? 0.29 : 0
+      const vx = Math.sin(yaw) * Math.cos(tilt) + shoulder * Math.cos(yaw),
+        vz = Math.cos(yaw) * Math.cos(tilt) - shoulder * Math.sin(yaw),
         vy = Math.sin(tilt)
       const height = p.y + 1.05
       let reach = distance
@@ -1288,6 +1365,10 @@ function boot() {
         cam.rotation.x = -pitch
       }
     }
+    if (!reducedMotion.matches)
+      cam.rotation.z +=
+        combat.shake * 0.062 * Math.sin(clock * 64) +
+        combat.roll * 0.13 * Math.sin(combat.roll * 11.22)
     cam.updateMatrixWorld()
 
     const [key, tip] = objective(),
@@ -1334,7 +1415,8 @@ function boot() {
       ? 'Đang thực hiện…'
       : close === key
         ? tip
-        : {
+        : sites[close]?.label ||
+          {
             garden: 'Chăm vườn',
             wood: 'Nhặt gỗ',
             practice: 'Tập ra đòn',
@@ -1345,7 +1427,8 @@ function boot() {
             mill: 'Sửa guồng',
             tower: 'Đọc bia',
             shrine: 'Mở ấn',
-          }[close] || ''
+          }[close] ||
+          ''
     if (lastHint !== hint) $('hint').textContent = lastHint = hint
     scene.userData.renderWater(clock, mode === 2 ? 2 : 1)
     if (mode === 2 && clock - lastDepth > 0.12) {

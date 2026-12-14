@@ -8,12 +8,12 @@ export function landmarks(scene, e) {
     blue = 0x69ffed,
     moss = 0x385847
   for (const [x, z, h] of [
-    [10, -8, 4],
-    [12, -10.7, 5],
-    [9, -10, 5],
+    [12.6, -10.6, 4],
+    [13.1, -11.6, 5],
+    [15.3, -11.7, 5],
     [14, -11, 4],
     [14.8, -9, 3.7],
-    [10.7, -11.7, 4.2],
+    [11, -11.9, 4.2],
     [9.4, -6.6, 3.4],
   ]) {
     const y = ground(x, z)
@@ -33,11 +33,11 @@ export function landmarks(scene, e) {
   }
   const forest = sites.grove,
     y = ground(forest.x, forest.z)
-  b.cyl(0x7c5136, 11, y + 0.46, -9, 0.08, 1, 1, 6)
-  b.ball(blue, 11, y + 1, -9, 0.13, 0.2, 0.13, 1, 0, 0, 0, glow)
+  b.cyl(0x7c5136, forest.x, y + 0.46, forest.z, 0.08, 1, 1, 6)
+  b.ball(blue, forest.x, y + 1, forest.z, 0.13, 0.2, 0.13, 1, 0, 0, 0, glow)
   for (let i = 0; i < 7; i++) {
-    const x = 11 + i * 0.28,
-      z = -9 + i * 0.35
+    const x = forest.x + i * 0.19,
+      z = forest.z + i * 0.35
     b.ball(
       0xbddcd8,
       x,
@@ -93,7 +93,22 @@ export function landmarks(scene, e) {
     const x = 18 + s * 1.93
     wall(x, -10, 1.05, 4.3, 3.5)
     for (let j = 0; j < 4; j++) {
-      b.ball(0x464451, x, cave + 1, -11.6 + j * 1.1, 0.75, 2.15, 0.99, 1)
+      const z = -11.6 + j * 1.1
+      b.ball(
+        j % 2 ? 0x5a5151 : 0x474351,
+        x,
+        cave + 1,
+        z,
+        0.75,
+        2.15,
+        0.99,
+        1,
+        0,
+        j * 0.2,
+        s * 0.08,
+      )
+      b.stone(x, ground(x, z), z, 1.44, j, true)
+      b.stone(x, cave + 2.35, z, 1.12, j, true)
       b.cyl(
         0x878394,
         x - s * 0.81,
@@ -110,6 +125,22 @@ export function landmarks(scene, e) {
   wall(18, -11.85, 3.7, 0.55, 3)
   b.ball(0x302e42, 18, cave + 1, -12, 2.4, 2.2, 0.62, 1)
   b.ball(0x524f5e, 18, cave + 3.22, -10, 2.85, 0.72, 2.95, 1)
+  for (let i = 0; i < 5; i++) {
+    b.stone(16 + i, cave + 2.87, -8.25, 1.33 + (i % 2) * 0.31, i, true)
+    b.ball(
+      moss,
+      16 + i,
+      cave + 3.51,
+      -8.46,
+      0.77,
+      0.21,
+      0.54,
+      1,
+      0,
+      0,
+      0.08 * i,
+    )
+  }
   for (let i = 0; i < 10; i++) {
     const x = 11 + Math.sin(i * 0.628) * 1.06,
       z = 16 + Math.cos(i * 0.628) * 1.06

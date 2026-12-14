@@ -127,10 +127,17 @@ dialog.rest{transition:opacity .4s}
 #valleyMap .hunt{transform:translate(-45%,-145%);color:#ffbd83}
 #parry{display:none}
 @media(pointer:coarse){#parry{display:block}}
+#battle{border-radius:5px;width:min(388px,80vw);bottom:15%;background:#101920ed}
+#skills{font-size:12px;color:#f9dba1;margin-top:5px}
+.meter{height:4px;margin:5px 0;background:#ffffff29}
+.meter div{transform-origin:left;height:100%}
+#life{background:#ff8371}#energy{background:#70d6be}
+#right #heavy,#right #evade,#right #soup{display:none}
+@media(pointer:coarse){#right #heavy,#right #evade,#right #soup{display:flex}#right{display:grid;grid-template-columns:repeat(2,auto);gap:4px}#right button{padding:7px;font-size:12px}#battle{bottom:155px;font-size:12px}}
 </style></head>
 <body>
 <canvas id="game"></canvas><div id="veil"></div>
-<div id="ui"><div id="wound"></div><div id="battle" hidden><div id="vital"></div><div id="cue"></div><div id="wind"></div></div><div id="aim"></div>
+<div id="ui"><div id="wound"></div><div id="battle" hidden><div id="vital"></div><div class="meter"><div id="life"></div></div><div class="meter"><div id="energy"></div></div><div id="skills"></div><div id="cue"></div><div id="wind"></div></div><div id="aim"></div>
 <div id="status" hidden><svg class="crest" viewBox="0 0 56 67"><path fill="#254c3c" d="M28 2 53 10V34Q52 49 28 64 4 49 3 34V10Z"/><path d="M28 7 48 14V34Q48 46 28 58 8 46 8 34V14Z" opacity=".5"/><path d="M28 50V23M28 30Q17 30 17 20 27 22 28 30ZM28 40Q15 38 15 30 24 31 28 40ZM28 30Q39 30 39 20 29 22 28 30ZM28 40Q41 38 41 30 32 31 28 40ZM28 23Q22 18 28 12 34 18 28 23Z" fill="currentColor"/></svg>
 <div class="stat"><span id="guardXP"></span>Đấu sĩ<div class="track"><div id="orange"></div></div><span id="farmXP"></span>Nông dân<div class="track"><div id="green"></div></div></div></div>
 <div id="place"><h2>Thung lũng Hổ Phách</h2><div class="ornament">❖ &nbsp; Mùa thu &nbsp; ❖</div></div>
@@ -144,7 +151,7 @@ dialog.rest{transition:opacity .4s}
 <div id="left" class="help"><span class="look" id="look">Nhấp để nhìn</span><span><kbd>W A S D</kbd> Đi</span><span><kbd>Shift</kbd> Chạy</span><span><kbd>F</kbd> <span id="mouseHint">Khóa chuột</span></span></div>
 <div id="stick"><div id="knob"></div></div>
 <button id="action"><kbd>E</kbd><span id="hint"></span></button>
-<div class="help" id="right"><button id="jump"><kbd>Space</kbd>Nhảy</button><button id="parry">Đỡ</button><button id="guard"><kbd>Q</kbd><svg viewBox="0 0 24 24"><path d="M12 2 21 6V13Q19 19 12 22 5 19 3 13V6Z M12 6V18"/></svg>Ra đòn</button></div>
+<div class="help" id="right"><button id="heavy">Mạnh</button><button id="evade">Né</button><button id="soup">Súp</button><button id="jump"><kbd>Space</kbd>Nhảy</button><button id="parry">Đỡ</button><button id="guard"><kbd>Q</kbd><svg viewBox="0 0 24 24"><path d="M12 2 21 6V13Q19 19 12 22 5 19 3 13V6Z M12 6V18"/></svg>Ra đòn</button></div>
 </div>
 
 <dialog id="panel"></dialog><div id="load"><h2>Wanderest<br><small>Đang mở lối vào thung lũng…</small></h2></div>

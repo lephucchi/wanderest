@@ -29,8 +29,8 @@ export function encounter(index) {
     : null
 }
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-export const engaged = (m) =>
-  !!m && !['idle', 'patrol', 'retreat', 'death'].includes(m.phase)
+const passive = new Set(['idle', 'patrol', 'retreat', 'death'])
+export const engaged = (m) => !!m && !passive.has(m.phase)
 function enter(m, phase, time = 0) {
   m.phase = phase
   m.timer = time
@@ -190,6 +190,7 @@ export function reward(state, m) {
     if (state.hunt !== m.index) return false
     state.hunt++
   } else {
+    if (state.east.contract !== m.index) return false
     const bit = 1 << (m.index - 2)
     if (state.east.wins & bit) return false
     state.east.wins |= bit
@@ -198,7 +199,10 @@ export function reward(state, m) {
   state.farm.gold += m.index === 1 ? 14 : 6
   state.stone += m.index === 1 ? 4 : 2
   if (state.east) {
-    state.east.shards += m.index === 1 ? 2 : 1
+    state.east.shards = Math.min(
+      999,
+      state.east.shards + (m.index === 1 ? 2 : 1),
+    )
     state.east.xp = Math.min(12, state.east.xp + 1)
   }
   return true
