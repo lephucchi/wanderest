@@ -12,7 +12,14 @@ import { region } from './region.js'
 import { tend, next, duration, advance, spots } from './farm.js'
 import { equipment } from './views.js'
 import { fighter, begin, dodge, advanceFighter } from './combat/fighter.js'
-import { battleHud } from './combat/hud.js'
+import {
+  focusState,
+  toggleFocus,
+  follow,
+  drill,
+  nearDummy,
+} from './combat/target.js'
+import { battleHud, targetHud } from './combat/hud.js'
 import { landmarks } from './adventure/landmarks.js'
 import { sites, eat } from './adventure/east.js'
 import { expedition } from './adventure/journal.js'
@@ -92,7 +99,8 @@ function boot() {
     renderEast = landmarks(scene, east)
   const current = () =>
     east.contract ? encounter(east.contract) : spawn(state.hunt)
-  const combat = fighter()
+  const combat = fighter(),
+    focus = focusState()
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let monster = current(),
     health = 100
@@ -195,6 +203,7 @@ function boot() {
     notice = 2.55
   }
   function resetCam() {
+    focus.target = null
     yaw = innerWidth < innerHeight ? -0.57 : -0.196
     pitch = 0.035
     guideYaw = null
@@ -203,6 +212,8 @@ function boot() {
   }
   $('camera').onclick = resetCam
   function release() {
+    focus.target = null
+    combat.practice = 0
     keys.clear()
     inspect(false)
 
@@ -650,7 +661,7 @@ function boot() {
   function settings() {
     modal(
       'Wanderest',
-      'WASD di chuyển · Shift chạy · E tương tác gần. M chọn điểm đến, tự đi theo dấu vàng. Qua cầu phía đông săn quái. Q đánh nhẹ, T đánh mạnh, X né, chuột phải đỡ. J xem nhiệm vụ bờ đông, V ăn súp. F thả chuột, I giữ để xem nhân vật, B sổ tay.',
+      'WASD di chuyển · Shift chạy · E tương tác gần. M chọn điểm đến, tự đi theo dấu vàng. Qua cầu phía đông săn quái. Tab khóa mục tiêu, Q đánh nhẹ, T đánh mạnh, X né, chuột phải đỡ, P tập đỡ ở hình nộm. J xem nhiệm vụ bờ đông, V ăn súp. F thả chuột, I giữ để xem nhân vật, B sổ tay.',
       [
         ['Tiếp tục'],
         [
@@ -926,7 +937,7 @@ function boot() {
         f.quest === 0 ? 'gear' : 'mill',
         f.quest ? 'Lắp bánh răng' : 'Qua cầu tìm bánh răng',
       ],
-      ['practice', 'Sân tập · Q ra đòn'],
+      ['practice', 'Sân tập · Q đánh, P tập đỡ'],
     ]) {
       if (id !== 'mill' || f.quest !== 2)
         jobs.push([label, () => visit(id, () => task(id))])
@@ -951,6 +962,21 @@ function boot() {
     )
   }
   $('book').onclick = journal
+  function aimTarget() {
+    if (dialog.open) return
+    const previous = focus.target
+    if (toggleFocus(focus, monster, p)) guideYaw = null
+    else if (!previous) toast('Cần nhìn thấy quái trong phạm vi 7 m')
+  }
+  function practice() {
+    if (dialog.open || job || combat.practice) return
+    if (!nearDummy(p)) return toast('Hãy đến cạnh hình nộm ở sân tập')
+    combat.practice = 1.6
+    face(...spots.practice.aim, 0.14)
+    note(440, 0.08)
+  }
+  $('focus').onclick = aimTarget
+  $('drill').onclick = practice
   function strike(heavy = false) {
     if (job || !p.grounded || dialog.open) return
     const swing = begin(combat, heavy)
@@ -961,6 +987,7 @@ function boot() {
   function impact(swing) {
     const hit = attack(monster, p, yaw, swing, pitch)
     if (hit) {
+      combat.freeze = swing.heavy || swing.counter ? 0.068 : 0.038
       combat.shake = swing.heavy ? 0.14 : 0.075
       note(swing.counter ? 710 : hit >= 2 ? 480 : 325, 0.11)
       if (reward(state, monster)) {
@@ -971,6 +998,7 @@ function boot() {
               ? '+14 xu, +4 đá, +2 mảnh linh'
               : '+6 xu, +2 đá, +1 mảnh linh'),
         )
+        focus.target = null
         monster = current()
         if (monster) {
           setDen()
@@ -983,7 +1011,7 @@ function boot() {
       }
       return
     }
-    if (Math.hypot(p.x + 1.34, p.z + 5.44) < 1.92) {
+    if (nearDummy(p)) {
       facing = Math.atan2(-1.34 - p.x, -5.44 - p.z)
       flash = 0.54
       note(215)
@@ -1038,6 +1066,19 @@ function boot() {
   }
   window.addEventListener('keydown', (e) => {
     if (dialog.open) return
+    if (
+      e.code === 'Tab' &&
+      !e.altKey &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.shiftKey &&
+      (focus.target || (monster && p.x >= 6.5 && dist(p, monster) <= 7))
+    ) {
+      e.preventDefault()
+      if (!e.repeat) aimTarget()
+      return
+    }
+    if (e.code === 'KeyP' && !e.repeat) practice()
     if (e.code === 'KeyG' && !e.repeat) trackHunt()
     if (e.code === 'KeyI') {
       e.preventDefault()
@@ -1125,6 +1166,7 @@ function boot() {
     if (locked()) guideYaw = null
   })
   function orbit(x, y) {
+    if (focus.target) return
     guideYaw = null
     yaw -= x * 0.0024
     pitch = clamp(pitch + y * 0.0024, -1.37, 1.42)
@@ -1211,6 +1253,17 @@ function boot() {
     wheelStep(waterWheel, dt, 0.41 + 0.047 * Math.cos(clock * 0.73))
     clock += dt
 
+    // Pause only the combat simulation on contact. Farming uses real game time.
+    if (combat.freeze > 0) {
+      const pause = Math.min(combat.freeze, dt)
+      combat.freeze -= pause
+      dt -= pause
+      if (dt <= 0) return
+    }
+    if (follow(focus, monster, p, yaw, pitch, dt)) {
+      yaw = focus.yaw
+      pitch = focus.pitch
+    }
     job = Math.max(0, job - dt)
     flash = Math.max(0, flash - dt)
     if (notice > 0 && (notice -= dt) <= 0) $('toast').style.opacity = 0
@@ -1220,6 +1273,11 @@ function boot() {
       holding() && !job,
       Math.floor(east.xp / 2),
     )
+    const lesson = drill(combat, p, dt, yaw, holding() && !job)
+    if (lesson) {
+      toast(lesson)
+      note(combat.counter ? 840 : 310, 0.12)
+    }
     if (swing) impact(swing)
     let { dx, dz } = direction()
     if (combat.roll) {
@@ -1230,6 +1288,13 @@ function boot() {
       dx *= 0.43
       dz *= 0.43
     }
+    if (focus.target && !combat.roll && dist(p, focus.target) < 1.15) {
+      const forward = dx * Math.sin(yaw) + dz * Math.cos(yaw)
+      if (forward < 0) {
+        dx -= forward * Math.sin(yaw)
+        dz -= forward * Math.cos(yaw)
+      }
+    }
     if (dx || dz) guideYaw = null
     if (guideYaw !== null) {
       const s = 1 - Math.exp(-dt * 7)
@@ -1239,6 +1304,7 @@ function boot() {
     steer(p, dx, dz, dt)
     integrate(p, dt)
     if (monster) {
+      const returning = monster.away > 0
       const loss = tick(
         monster,
         p,
@@ -1248,6 +1314,7 @@ function boot() {
         tracking === 'hunt',
         combat,
       )
+      if (returning && !monster.away && !engaged(monster)) focus.target = null
       if (loss < 0) {
         combat.shake = 0.09
         note(loss === -2 ? 840 : 390, 0.13)
@@ -1263,6 +1330,7 @@ function boot() {
           Object.assign(p, body(-0.36, 3.85))
           health = 100
           monster = current()
+          focus.target = null
           Object.assign(combat, fighter())
           job = 0
           toast('Bạn đã kiệt sức · Trở về vườn, giữ nguyên vật phẩm')
@@ -1288,7 +1356,7 @@ function boot() {
   function draw(dt) {
     paintMonster(monster, p, clock)
     renderEast(p)
-    const fighting = battleHud(monster, combat, health, east.soup)
+    const fighting = battleHud(monster, combat, health, east.soup, focus, p)
     landscape(clock)
     tickWorld(clock, growth, waterWheel.angle, f, flash)
     const gaze =
@@ -1314,8 +1382,9 @@ function boot() {
     hero.shadow.visible = inspecting
     if (inspecting) {
       const walking = Math.hypot(p.vx, p.vz) > 0.22
-      const target =
-        walking && !(job && clip === 'strike')
+      const target = focus.target
+        ? yaw + Math.PI
+        : walking && !(job && clip === 'strike')
           ? Math.atan2(p.vx, p.vz)
           : block || job
             ? flash
@@ -1334,6 +1403,7 @@ function boot() {
         bend,
         motion,
         job ? 1 - job / span : jumpAge / 0.72,
+        combat.variant,
       )
       const tilt = clamp(pitch + (fighting ? 0.32 : 0.19), -0.21, 1.16)
       const shoulder = fighting ? 0.4 : 0
@@ -1370,6 +1440,7 @@ function boot() {
         combat.shake * 0.062 * Math.sin(clock * 64) +
         combat.roll * 0.13 * Math.sin(combat.roll * 11.22)
     cam.updateMatrixWorld()
+    targetHud(monster, focus, cam, marker)
 
     const [key, tip] = objective(),
       spot =
@@ -1410,7 +1481,7 @@ function boot() {
     if ($('label').textContent !== label) $('label').textContent = label
     const close =
       tracking && pending && dist(p, spot) <= 1.65 ? tracking : nearby()
-    $('action').hidden = !close || !!fighting
+    $('action').hidden = !close || !!fighting || !!combat.practice
     const hint = job
       ? 'Đang thực hiện…'
       : close === key
@@ -1419,7 +1490,7 @@ function boot() {
           {
             garden: 'Chăm vườn',
             wood: 'Nhặt gỗ',
-            practice: 'Tập ra đòn',
+            practice: 'Tập ra đòn · P tập đỡ',
             quarry: 'Lấy đá',
             plot: 'Xây nhà',
             trade: 'Gặp An',
@@ -1447,6 +1518,7 @@ function boot() {
         flash,
         motion,
         job ? 1 - job / span : Math.min(1, jumpAge / 0.72),
+        combat.variant,
       )
   }
   let last = 0,

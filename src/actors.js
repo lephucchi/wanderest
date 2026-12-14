@@ -659,7 +659,17 @@ export function person(scene, npc = false, style = {}) {
       shadow.material.dispose()
       hairRoot.children.forEach((m) => m.material.dispose())
     },
-    pose(t, dt, b, facing, block = 0, bend = 0, clip = null, progress = 0) {
+    pose(
+      t,
+      dt,
+      b,
+      facing,
+      block = 0,
+      bend = 0,
+      clip = null,
+      progress = 0,
+      variant = 0,
+    ) {
       root.position.set(b.x, b.y, b.z)
       root.rotation.y = facing
       shadow.position.set(b.x, ground(b.x, b.z) + 0.028, b.z)
@@ -680,6 +690,9 @@ export function person(scene, npc = false, style = {}) {
         const v = lerp(idle, lerp(cycle(gait[0]), cycle(gait[1]), run), walk)
         return weight ? lerp(v, motion(k), weight) : v
       }
+      const strike = clip === 'strike' ? Math.sin(progress * pi) : 0
+      const twist =
+        strike * (variant === 2 ? -0.48 : variant === 3 ? 0.18 : 0.35)
       const working = clip === 'dig' || clip === 'gather'
       const lean = lerp(
         0.02 + 0.12 * walk + 0.008 * Math.sin(t * 2.3),
@@ -693,8 +706,8 @@ export function person(scene, npc = false, style = {}) {
         0.028 * walk * Math.cos(4 * pi * stride)
       for (let k = 1; k <= 5; k++)
         bone[k].rotation.set(
-          lean * 0.2,
-          0.021 * walk * Math.sin(stride * tau),
+          (lean + (variant === 3 ? 0.24 : 0) * strike) * 0.2,
+          0.021 * walk * Math.sin(stride * tau) + twist * 0.2,
           0,
         )
       bone[9].rotation.set(
@@ -712,7 +725,11 @@ export function person(scene, npc = false, style = {}) {
           k = side ? 4 : 0
         const thigh = angle(k, -0.082),
           knee = angle(k + 1, 0.164)
-        const arm = angle(k + 2, 0.033),
+        const arm =
+            angle(k + 2, 0.033) -
+            (side
+              ? strike * (variant === 3 ? 0.82 : variant === 4 ? 0.61 : 0.22)
+              : 0),
           elbow =
             !side && !npc && !working && !style.resting
               ? -1.29
@@ -732,7 +749,12 @@ export function person(scene, npc = false, style = {}) {
           .copy(bone[19 + side].quaternion)
           .multiply(bone[21 + side].quaternion)
           .invert()
-        limb(13, arm - lean, null, 0.16 + 0.08 * walk)
+        limb(
+          13,
+          arm - lean,
+          null,
+          0.16 + 0.08 * walk + (side && variant === 2 ? 0.36 * strike : 0),
+        )
         limb(
           15,
           arm + elbow - lean,

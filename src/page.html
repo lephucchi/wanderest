@@ -134,10 +134,17 @@ dialog.rest{transition:opacity .4s}
 #life{background:#ff8371}#energy{background:#70d6be}
 #right #heavy,#right #evade,#right #soup{display:none}
 @media(pointer:coarse){#right #heavy,#right #evade,#right #soup{display:flex}#right{display:grid;grid-template-columns:repeat(2,auto);gap:4px}#right button{padding:7px;font-size:12px}#battle{bottom:155px;font-size:12px}}
+#enemy{position:absolute;transform:translateX(-50%);text-align:center;pointer-events:none;background:#101918dc;padding:5px 10px;color:#ffe4ae;min-width:152px;border-radius:4px;font-weight:600;font-size:13px}
+#enemy .meter{margin:3px 0;height:4px}#enemyLife{background:#ed7851}#enemy #poise{height:2px}#poiseFill{background:#f9da8d}
+#battle{width:min(336px,76vw);padding:8px 14px;bottom:14%}
+#focus,#drill{position:absolute;pointer-events:auto;right:2%;bottom:84px;background:#162021e8;border:1px solid #ddb47799;color:#ffe5ad;padding:7px 12px;font-size:13px}
+@media(pointer:coarse){#focus,#drill{bottom:145px}#battle{bottom:195px}}
+@media(max-height:510px){#battle{bottom:6%;width:42vw;min-width:0;font-size:11px}#focus,#drill{bottom:48%}#enemy{font-size:11px}}
 </style></head>
 <body>
 <canvas id="game"></canvas><div id="veil"></div>
-<div id="ui"><div id="wound"></div><div id="battle" hidden><div id="vital"></div><div class="meter"><div id="life"></div></div><div class="meter"><div id="energy"></div></div><div id="skills"></div><div id="cue"></div><div id="wind"></div></div><div id="aim"></div>
+<div id="ui"><div id="enemy" hidden><span id="nameplate"></span><div class="meter"><div id="enemyLife"></div></div><div class="meter" id="poise"><div id="poiseFill"></div></div></div>
+<button id="focus" hidden>Tab · Khóa</button><button id="drill" hidden>P · Tập đỡ</button><div id="wound"></div><div id="battle" hidden><div id="vital"></div><div class="meter"><div id="life"></div></div><div class="meter"><div id="energy"></div></div><div id="skills"></div><div id="cue"></div><div id="wind"></div></div><div id="aim"></div>
 <div id="status" hidden><svg class="crest" viewBox="0 0 56 67"><path fill="#254c3c" d="M28 2 53 10V34Q52 49 28 64 4 49 3 34V10Z"/><path d="M28 7 48 14V34Q48 46 28 58 8 46 8 34V14Z" opacity=".5"/><path d="M28 50V23M28 30Q17 30 17 20 27 22 28 30ZM28 40Q15 38 15 30 24 31 28 40ZM28 30Q39 30 39 20 29 22 28 30ZM28 40Q41 38 41 30 32 31 28 40ZM28 23Q22 18 28 12 34 18 28 23Z" fill="currentColor"/></svg>
 <div class="stat"><span id="guardXP"></span>Đấu sĩ<div class="track"><div id="orange"></div></div><span id="farmXP"></span>Nông dân<div class="track"><div id="green"></div></div></div></div>
 <div id="place"><h2>Thung lũng Hổ Phách</h2><div class="ornament">❖ &nbsp; Mùa thu &nbsp; ❖</div></div>

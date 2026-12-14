@@ -9,6 +9,7 @@ export function toggleFocus(f, m, p) {
     f.target ||
     !m ||
     !m.hp ||
+    p.x < 6.5 ||
     m.phase === 'retreat' ||
     Math.hypot(m.x - p.x, m.z - p.z) > 7 ||
     !clearSight(p, m)

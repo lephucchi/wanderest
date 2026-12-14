@@ -66,7 +66,18 @@ export function equipment() {
   )
   const glove = hand.finish(false)
   let lift = 0
-  return (renderer, dt, block, job, phase, activity, flash, clip, progress) => {
+  return (
+    renderer,
+    dt,
+    block,
+    job,
+    phase,
+    activity,
+    flash,
+    clip,
+    progress,
+    variant = 0,
+  ) => {
     const frames = actions[clip],
       u = progress * 31
     const angle = frames
@@ -99,6 +110,17 @@ export function equipment() {
       amount * (0.074 - 0.102 * Math.cos(angle)) +
       (clip === 'jump' ? amount * 0.136 : 0)
     glove.rotation.set(-0.84 - 0.48 * job + angle * 0.32 * amount, -0.36, 0.41)
+    if (clip === 'strike') {
+      // The return swing crosses the chest, the finisher rises then drops.
+      const sweep = amount * Math.cos(progress * pi)
+      glove.position.x +=
+        variant === 2 ? -0.29 * amount - 0.33 * sweep : 0.18 * sweep
+      glove.position.y +=
+        variant === 3 ? 0.34 * sweep : variant === 4 ? 0.08 * amount : 0
+      glove.rotation.z +=
+        amount * (variant === 2 ? -0.85 : variant === 3 ? 0.59 : 0.2)
+      if (variant === 4) glove.position.z -= amount * 0.22
+    }
     if (clip === 'dig' || clip === 'gather') guard.position.y -= amount * 0.29
     guard.scale.setScalar(Math.min(1, cam.aspect * 0.94))
     renderer.autoClear = false
