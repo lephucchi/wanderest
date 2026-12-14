@@ -35,6 +35,7 @@ export function fresh() {
     east: eastSave(),
     quality: 0,
     stroll: true,
+    trip: { place: 1, x: 0, z: 3, yaw: 0, pitch: -0.09 },
   }
 }
 export function readSave(raw) {
@@ -56,6 +57,13 @@ export function readSave(raw) {
   validateEast(result.east)
   if (values?.stroll === undefined && result.east.contract)
     result.stroll = false
+  if (
+    !Number.isInteger(result.trip.place) ||
+    result.trip.place < 0 ||
+    result.trip.place > 3 ||
+    !result.stroll
+  )
+    result.trip.place = 0
   for (const key of ['hunt', 'quality'])
     if (![0, 1, 2].includes(result[key])) result[key] = 0
   if (

@@ -1,6 +1,8 @@
 # Cùng phát triển Wanderest
 
-Wanderest là game nhập vai 3D chơi đơn trên trình duyệt. Người chơi có thể đi săn ngay hoặc chăm vườn, xây nhà rồi nghỉ bên hồ. Giữ các phiên chơi ngắn, để người chơi tự chọn việc tiếp theo. Giao diện và hướng dẫn trong game dùng tiếng Việt.
+Wanderest là game đi cảnh 3D trên trình duyệt. Ưu tiên tự do đi bộ, ngắm mây trời, chọn góc và chụp ảnh ở bất cứ vị trí nào có thể đứng. Mọi nhiệm vụ, trồng trọt, xây nhà và chiến đấu đều là hoạt động phụ. Giữ các cảnh mở ngay từ đầu. Không dùng điểm, nhiệm vụ hay thời gian chờ để khóa cảnh hoặc máy ảnh. Giữ giao diện và hướng dẫn bằng tiếng Việt.
+
+Khi thêm cảnh, kiểm tra bố cục ngang và dọc, góc nhìn lên trời, đi bộ, ảnh có và không có nhân vật, chuyển cảnh và tải lại. Đo FPS, số tam giác, lượt vẽ và độ phân giải nội bộ trên cùng thiết bị. Giữ riêng tọa độ của làng và điểm ngắm cảnh.
 
 ## Chạy từ bản sao mới
 
@@ -21,6 +23,7 @@ Mở http://127.0.0.1:4173/ rồi nhấp vào cảnh để khóa chuột. Nhấn
 
 | Việc | Tệp chính | Điều cần giữ |
 | --- | --- | --- |
+| Đi cảnh, mây trời | `src/skies.js`, `src/travel.js` | Chỉ dựng cảnh đang xem, giải phóng tài nguyên khi chuyển cảnh. |
 | Điều khiển, camera, giao diện | `src/game.js`, `src/page.html`, `src/views.js` | WASD điều khiển bước đi. E tương tác gần. M và G chỉ đánh dấu. Giữ I để xem góc thứ ba. |
 | Trồng trọt, giao thương, xây nhà | `src/farm.js`, `src/progress.js`, `src/region.js` | Trừ vật liệu và trao thưởng đúng một lần. |
 | Săn quái | `src/hunt.js`, `src/beast.js` | Tách luật chiến đấu khỏi dựng hình để có thể kiểm thử bằng Node. |

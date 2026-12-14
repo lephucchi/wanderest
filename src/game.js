@@ -1,3 +1,5 @@
+import { landscapeView } from './skies.js'
+import { places, moveVisitor, visitPoint, elevation } from './travel.js'
 import { budget, locationName } from './scenery.js'
 import {
   fresh,
@@ -73,14 +75,25 @@ function boot() {
     saveWarning = true
   }
   const f = state.farm
-  const tickWorld = world(scene, renderer),
-    landscape = region(scene, state),
+  let tickWorld, landscape, an, renderEast, paintMonster, hands
+  let vista = null,
+    visitor = null,
+    shooting = false,
+    portrait = false,
+    skyTime = 0
+  let villagePitch = 0.035
+  function loadValley() {
+    if (tickWorld) return
+    tickWorld = world(scene, renderer)
+    landscape = region(scene, state)
     an = person(scene, true)
-  let hands
+    trunk(npc.x, npc.z, 0.37, 1.95)
+    renderEast = landmarks(scene, state.east)
+    paintMonster = mask(scene)
+  }
   let hero = person(scene, false, state.style)
   const p = body(state.x, state.z),
     npc = body(...villager)
-  trunk(npc.x, npc.z, 0.37, 1.95)
   const fill = new T.DirectionalLight(0xdceaff, 0.35)
   fill.position.set(1, 4, 7)
   scene.add(fill)
@@ -96,8 +109,7 @@ function boot() {
     job = 0,
     flash = 0,
     notice = 0
-  const east = state.east,
-    renderEast = landmarks(scene, east)
+  const east = state.east
   const current = () =>
     east.contract ? encounter(east.contract) : spawn(state.hunt)
   const combat = fighter(),
@@ -105,7 +117,7 @@ function boot() {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let monster = current(),
     health = 100
-  const paintMonster = mask(scene)
+
   let mode = state.quality,
     dpr = mode === 0 ? 0.8 : 1,
     sound = null,
@@ -149,6 +161,7 @@ function boot() {
   }
   function shadowQuality() {
     for (const actor of [hero, an]) {
+      if (!actor) continue
       actor.root.traverse((obj) => {
         if (!obj.isMesh) return
         obj.userData.caster ??= obj.castShadow
@@ -159,16 +172,25 @@ function boot() {
   function resize() {
     shadowQuality()
     const low = mode === 1 || (mode === 0 && dpr < 0.84)
-    scene.userData.setDetail(low)
+    scene.userData.setDetail?.(low)
     const pixels = [1152000, 409600, 3600000][mode]
     const scale =
       Math.min(
         devicePixelRatio,
         Math.sqrt(pixels / (innerWidth * innerHeight)),
       ) * dpr
-    renderer.setDrawingBufferSize(innerWidth, innerHeight, scale)
+    if (
+      canvas.width !== Math.floor(innerWidth * scale) ||
+      canvas.height !== Math.floor(innerHeight * scale)
+    )
+      renderer.setDrawingBufferSize(innerWidth, innerHeight, scale)
     cam.aspect = innerWidth / innerHeight
-    cam.fov = cam.aspect < 1 ? Math.min(92, fov + 12) : fov
+    cam.fov =
+      cam.aspect < 1
+        ? vista
+          ? Math.min(110, fov + 27)
+          : Math.min(92, fov + 12)
+        : fov
     cam.updateProjectionMatrix()
   }
   resize()
@@ -218,7 +240,7 @@ function boot() {
     focus.target = null
     combat.practice = 0
     keys.clear()
-    inspect(false)
+    if (!shooting) inspect(false)
 
     stick.x = stick.z = 0
     $('knob').style.transform = ''
@@ -251,7 +273,9 @@ function boot() {
     previous = ''
   function persist() {
     if (erasing || saveWarning) return
-    Object.assign(state, { x: p.x, z: p.z, yaw })
+    if (vista)
+      Object.assign(state.trip, { x: visitor.x, z: visitor.z, yaw, pitch })
+    else Object.assign(state, { x: p.x, z: p.z, yaw })
     const value = JSON.stringify(state)
     if (previous === value) return
     try {
@@ -505,6 +529,111 @@ function boot() {
   function lake() {
     if (!dialog.open && !job && !engaged(monster)) chooseRest(false)
   }
+  function travel(id, initial = false) {
+    if (!initial) {
+      if (!vista) villagePitch = pitch
+      persist()
+    }
+    release()
+    guideYaw = null
+    if (vista) {
+      scene.add(hero.root, hero.shadow)
+      vista.dispose()
+      vista = null
+    }
+    if (id) {
+      visitor = visitPoint(id, state.trip)
+      vista = landscapeView(id)
+      vista.scene.add(hero.root, hero.shadow)
+      yaw = visitor.yaw
+      pitch = visitor.pitch
+    } else {
+      loadValley()
+      yaw = state.yaw
+      pitch = villagePitch
+    }
+    if (id) state.stroll = true
+    state.trip.place = id
+    tracking = pending = null
+    $('ui').classList.toggle('away', !!vista)
+    $('destination').textContent = places[id]
+    $('toast').style.opacity = 0
+    notice = 0
+    fov = 71
+    dpr = mode === 0 ? 0.8 : 1
+    frames = elapsed = fps = 0
+    resize()
+    update()
+    if (!initial) persist()
+  }
+  function destinations() {
+    if (dialog.open || shooting) return
+    if (engaged(monster) || job)
+      return toast('Chờ xong thao tác hoặc rời giao tranh để đổi cảnh')
+    modal(
+      'Bạn muốn đi đâu?',
+      'Chọn bất kỳ nơi nào. Kéo để nhìn quanh, dùng WASD hoặc cần di chuyển để tìm góc chụp.',
+      [
+        ...[1, 2, 3, 0].map((id) => [
+          places[id] + (id === state.trip.place ? ' · Đang ở đây' : ''),
+          () => {
+            if (state.trip.place !== id) travel(id)
+          },
+        ]),
+        ['Hồ · Hoàng hôn và trời sao', lake],
+        ['Ở lại'],
+      ],
+    )
+  }
+  function photo(active) {
+    release()
+    if (locked()) document.exitPointerLock()
+    guideYaw = null
+    shooting = active
+    inspect(false)
+    portrait = false
+    $('ui').hidden = shooting
+    $('finder').hidden = !shooting
+    $('veil').hidden = shooting
+    $('model').setAttribute('aria-pressed', 'false')
+    $('model').textContent = 'Thêm người'
+    $('lens').value = fov
+    $('finder').classList.remove('clear')
+  }
+  function snap() {
+    const link = document.createElement('a')
+    const label = vista ? places[state.trip.place] : locationName(p)
+    link.download = 'Wanderest - ' + label + ' - ' + Date.now() + '.jpg'
+    try {
+      const scale = Math.min(2, Math.sqrt(2560000 / (innerWidth * innerHeight)))
+      renderer.setDrawingBufferSize(innerWidth, innerHeight, scale)
+      if (vista) drawView(0)
+      else draw(0)
+      link.href = canvas.toDataURL('image/jpeg', 0.95)
+      link.click()
+      note(720, 0.09)
+      $('shutter').animate([{ opacity: 0.25 }, { opacity: 1 }], {
+        duration: 350,
+      })
+    } finally {
+      resize()
+    }
+  }
+  $('places').onclick = destinations
+  $('photo').onclick = () => photo(true)
+  $('leavePhoto').onclick = () => photo(false)
+  $('shutter').onclick = snap
+  $('model').onclick = () => {
+    portrait = !portrait
+    inspect(portrait)
+    $('model').setAttribute('aria-pressed', String(portrait))
+    $('model').textContent = portrait ? 'Ẩn người' : 'Thêm người'
+  }
+  $('lens').oninput = () => {
+    fov = Number($('lens').value)
+    resize()
+  }
+  $('clear').onclick = () => $('finder').classList.toggle('clear')
   $('pace').onclick = switchPace
   $('lake').onclick = lake
   $('map').onclick = atlas
@@ -516,6 +645,16 @@ function boot() {
       ['22:00 · Ngắm trời sao', () => restView('stars', end)],
     ]
     if (!end) options.push(['Quay lại'])
+    else
+      options.push([
+        'Tiếp tục đi dạo',
+        () => {
+          state.rest = ''
+          dialog.oncancel = null
+          persist()
+          update()
+        },
+      ])
     modal(
       end ? 'Khép lại vụ ' + (f.season - 1) : 'Dừng chân',
       end
@@ -530,12 +669,12 @@ function boot() {
       state.rest = when
       persist()
     }
-    const vista = overlook(renderer, state.style, night)
+    const lakeScene = overlook(renderer, state.style, night)
     $('ui').hidden = true
-    preview = vista.draw
+    preview = lakeScene.draw
     function leave() {
       preview = null
-      vista.dispose()
+      lakeScene.dispose()
       dialog.oncancel = null
       dialog.classList.remove('rest', 'quiet')
       dialog.onclick = null
@@ -547,7 +686,8 @@ function boot() {
       state.rest = ''
       persist()
       update()
-      draw(0)
+      if (vista) drawView(0)
+      else draw(0)
     }
     dialog.classList.add('rest')
     modal(
@@ -579,7 +719,7 @@ function boot() {
               ),
             )
             try {
-              vista.draw(0)
+              lakeScene.draw(0)
               const link = document.createElement('a')
               link.download = 'Wanderest-' + when + '.jpg'
               link.href = canvas.toDataURL('image/jpeg', 0.94)
@@ -589,7 +729,10 @@ function boot() {
             }
           },
         ],
-        [end ? 'Bắt đầu vụ ' + f.season : 'Về vườn', finish],
+        [
+          end ? 'Bắt đầu vụ ' + f.season : vista ? 'Trở lại' : 'Về vườn',
+          finish,
+        ],
       ],
     )
     dialog.oncancel = (e) => {
@@ -658,8 +801,10 @@ function boot() {
         () => {
           done()
           state.style = draft
+          if (vista) scene.add(hero.root, hero.shadow)
           hero.dispose()
           hero = person(scene, false, draft)
+          if (vista) vista.scene.add(hero.root, hero.shadow)
           shadowQuality()
           persist()
           toast('Đã đổi ngoại hình')
@@ -721,7 +866,9 @@ function boot() {
   function settings() {
     modal(
       'Wanderest',
-      'N đổi Dạo chơi / Phiêu lưu · L ngắm hồ và lưu bưu thiếp. Dạo chơi cho vườn tự lớn, không bị tấn công. G bắt đầu phiêu lưu. WASD di chuyển · Shift chạy · E tương tác gần. M chọn điểm đến, tự đi theo dấu vàng. Qua cầu phía đông săn quái. Tab khóa mục tiêu, Q đánh nhẹ, T đánh mạnh, X né, chuột phải đỡ, P tập đỡ ở hình nộm. J xem nhiệm vụ bờ đông, V ăn súp. F thả chuột, I giữ để xem nhân vật, B sổ tay.',
+      vista
+        ? 'WASD đi bộ · Kéo để nhìn · K mở máy ảnh · M chọn cảnh · F thả chuột · C đổi trang phục.'
+        : 'O đổi cảnh · K chụp ảnh · N đổi Dạo chơi / Phiêu lưu · L ngắm hồ và lưu bưu thiếp. Dạo chơi cho vườn tự lớn, không bị tấn công. G bắt đầu phiêu lưu. WASD di chuyển · Shift chạy · E tương tác gần. M chọn điểm đến, tự đi theo dấu vàng. Qua cầu phía đông săn quái. Tab khóa mục tiêu, Q đánh nhẹ, T đánh mạnh, X né, chuột phải đỡ, P tập đỡ ở hình nộm. J xem nhiệm vụ bờ đông, V ăn súp. F thả chuột, I giữ để xem nhân vật, B sổ tay.',
       [
         ['Tiếp tục'],
         [
@@ -737,8 +884,13 @@ function boot() {
           },
         ],
         ['Ngoại hình · C', customize],
-        ['Bản đồ · M', atlas],
-        ['Xây nhà · H', goHome],
+        ['Đổi cảnh', destinations],
+        ...(vista
+          ? []
+          : [
+              ['Bản đồ · M', atlas],
+              ['Xây nhà · H', goHome],
+            ]),
         ['Chơi lại từ đầu', resetProgress],
       ],
     )
@@ -752,7 +904,7 @@ function boot() {
     const [, hint] = objective()
     $('ui').classList.toggle('stroll', state.stroll)
     $('ui').classList.toggle('guided', !!tracking)
-    const name = locationName(p)
+    const name = vista ? places[state.trip.place] : locationName(p)
     if ($('area').textContent !== name) $('area').textContent = name
     const paceLabel = state.stroll ? 'Dạo chơi' : 'Phiêu lưu'
     if ($('paceName').textContent !== paceLabel)
@@ -1033,9 +1185,11 @@ function boot() {
         ' · Rào ' +
         Math.ceil(f.fence) +
         '%. ' +
-        (f.quest === 2
-          ? 'Đã mở tưới tự động. '
-          : 'Sửa guồng để tưới tự động. ') +
+        (state.stroll
+          ? ''
+          : f.quest === 2
+            ? 'Đã mở tưới tự động. '
+            : 'Sửa guồng để tưới tự động. ') +
         (state.stroll
           ? 'Dạo chơi · Vườn tự lớn, không mất quả. '
           : 'Mất 1 quả mỗi 13 giây vườn thiếu rào, tối đa 3 quả. ') +
@@ -1149,7 +1303,36 @@ function boot() {
     }
   }
   window.addEventListener('keydown', (e) => {
-    if (dialog.open) return
+    if (dialog.open || e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.code === 'KeyK' && !e.repeat) return photo(!shooting)
+    if (shooting) {
+      if (e.code === 'Escape') photo(false)
+      if (e.code === 'Space') {
+        e.preventDefault()
+        if (!e.repeat) snap()
+      }
+      if (e.code === 'KeyU' && !e.repeat) $('clear').click()
+      return
+    }
+    if (e.code === 'KeyO' && !e.repeat) return destinations()
+    if (vista) {
+      if (e.code === 'Space') e.preventDefault()
+      if (!e.repeat) {
+        if (e.code === 'KeyM') return destinations()
+        if (e.code === 'KeyL') return lake()
+        if (e.code === 'KeyC') return customize()
+        if (e.code === 'KeyF') return toggleMouse()
+        if (e.code === 'Escape') return settings()
+        if (e.code === 'KeyR') {
+          yaw = 0
+          pitch = -0.09
+          fov = 71
+          resize()
+        }
+      }
+      keys.add(e.code)
+      return
+    }
     if (
       e.code === 'Tab' &&
       !e.altKey &&
@@ -1162,7 +1345,6 @@ function boot() {
       if (!e.repeat) aimTarget()
       return
     }
-    if (e.ctrlKey || e.metaKey || e.altKey) return
     if (!e.repeat && e.code === 'KeyL') return lake()
     if (!e.repeat && e.code === 'KeyN') return switchPace()
     if (e.code === 'KeyP' && !e.repeat) practice()
@@ -1198,7 +1380,7 @@ function boot() {
   })
   window.addEventListener('keyup', (e) => {
     keys.delete(e.code)
-    if (e.code === 'KeyI') inspect(false)
+    if (!shooting && e.code === 'KeyI') inspect(false)
   })
   window.addEventListener('blur', release)
   document.addEventListener('visibilitychange', () => {
@@ -1260,6 +1442,7 @@ function boot() {
   }
   canvas.oncontextmenu = (e) => e.preventDefault()
   canvas.onmousedown = (e) => {
+    if (shooting || vista) return
     if (e.button === 2 && !state.stroll) {
       keys.add('mouseGuard')
     }
@@ -1288,16 +1471,22 @@ function boot() {
   }
   canvas.onpointerup = (e) => {
     if (!drag || e.pointerId !== drag.id) return
-    const tap = !drag.moved && e.button === 0 && e.pointerType === 'mouse'
+    const tap =
+      !drag.moved && e.button === 0 && (shooting || e.pointerType === 'mouse')
     drag = null
-    if (tap && !locked()) toggleMouse()
+    if (shooting && tap) $('finder').classList.toggle('clear')
+    else if (tap && !locked() && !shooting) toggleMouse()
   }
   canvas.onlostpointercapture = (e) => {
     if (drag?.id === e.pointerId) drag = null
   }
   canvas.onwheel = (e) => {
     e.preventDefault()
-    if (inspecting)
+    if (shooting) {
+      fov = clamp(fov + e.deltaY * 0.035, 28, 88)
+      $('lens').value = fov
+      resize()
+    } else if (inspecting)
       distance = clamp(
         distance + e.deltaY * (e.deltaMode ? 0.18 : 0.0028),
         1.7,
@@ -1505,7 +1694,11 @@ function boot() {
         job ? 1 - job / span : jumpAge / 0.72,
         combat.variant,
       )
-      const tilt = clamp(pitch + (fighting ? 0.32 : 0.19), -0.21, 1.16)
+      const tilt = clamp(
+        pitch + (shooting ? 0.08 : fighting ? 0.32 : 0.19),
+        -0.21,
+        1.16,
+      )
       const shoulder = fighting ? 0.4 : 0
       const vx = Math.sin(yaw) * Math.cos(tilt) + shoulder * Math.cos(yaw),
         vz = Math.cos(yaw) * Math.cos(tilt) - shoulder * Math.sin(yaw),
@@ -1607,7 +1800,7 @@ function boot() {
       lastDepth = clock
     }
     renderer.render(scene, cam)
-    if (!inspecting && !state.stroll)
+    if (!shooting && !inspecting && !state.stroll)
       (hands ??= equipment())(
         renderer,
         dt,
@@ -1639,6 +1832,31 @@ function boot() {
       canvas.height
     )
   }
+  function drawView(dt) {
+    const v = visitor
+    hero.root.visible = hero.shadow.visible = portrait
+    cam.position.set(v.x, v.y + 1.59, v.z)
+    cam.rotation.set(-pitch, yaw, 0, 'YXZ')
+    if (portrait) {
+      hero.pose(skyTime, dt, { ...v, vx: 0, vz: 0 }, yaw + Math.PI)
+      hero.shadow.position.y = v.y + 0.028
+      const d = 3.6,
+        tilt = clamp(pitch + 0.12, -0.17, 0.91)
+      const x = v.x + d * Math.sin(yaw) * Math.cos(tilt),
+        z = v.z + d * Math.cos(yaw) * Math.cos(tilt)
+      cam.position.set(
+        x,
+        Math.max(
+          elevation(state.trip.place, x, z) + 0.28,
+          v.y + 1.15 + d * Math.sin(tilt),
+        ),
+        z,
+      )
+      cam.rotation.set(-tilt, yaw, 0, 'YXZ')
+    }
+    vista.animate(cam, skyTime)
+    renderer.render(vista.scene, cam)
+  }
   function frame(now) {
     requestAnimationFrame(frame)
     // The first animation timestamp can predate synchronous shader compilation.
@@ -1656,7 +1874,20 @@ function boot() {
     const dt = clamp(seconds, 0, 0.1)
     renderer.info.autoReset = false
     renderer.info.reset()
-    acc += dt
+    if (vista) {
+      if (!reducedMotion.matches) skyTime += dt
+      if (!shooting) {
+        const { dx, dz } = direction()
+        moveVisitor(visitor, state.trip.place, dx, dz, dt)
+        advance(f, dt, state.stroll)
+        clock += dt
+        if (clock - lastSave > 1) {
+          persist()
+          lastSave = clock
+        }
+        if (notice > 0 && (notice -= dt) <= 0) $('toast').style.opacity = 0
+      }
+    } else if (!shooting) acc += dt
     while (acc > 0) {
       const slice = Math.min(acc, 1 / 90)
       step(slice)
@@ -1674,11 +1905,13 @@ function boot() {
       frames = elapsed = 0
     }
     // Resizing clears the buffer, so render after any resolution change.
-    draw(dt)
+    if (vista) drawView(dt)
+    else draw(shooting ? 0 : dt)
   }
   if (saveWarning) $('storage').textContent = 'Không đọc được tiến trình'
-  update()
-  draw(0)
+  travel(state.rest ? 0 : state.trip.place, true)
+  if (vista) drawView(0)
+  else draw(0)
   $('load').hidden = true
   if (state.rest === 'choose') chooseRest(true)
   else if (state.rest) restView(state.rest, true)
