@@ -1,6 +1,6 @@
 import { landscapeView } from './skies.js'
 import { places, moveVisitor, visitPoint, elevation } from './travel.js'
-import { budget, locationName } from './scenery.js'
+import { budget, locationName, lookScale, walkingHeight } from './scenery.js'
 import {
   fresh,
   readSave,
@@ -82,7 +82,9 @@ function boot() {
     portrait = false,
     framing = 0,
     skyTime = 0
-  let villagePitch = 0.035
+  let villagePitch = 0.035,
+    walkY,
+    walkLens = null
   function loadValley() {
     if (tickWorld) return
     tickWorld = world(scene, renderer)
@@ -147,7 +149,7 @@ function boot() {
     $('inspect').setAttribute('aria-pressed', String(active))
     $('status').hidden = !active
     $('aim').hidden = active
-    renderer.shadowMap.needsUpdate = true
+    if (mode === 2) renderer.shadowMap.needsUpdate = true
   }
   const eye = $('inspect')
   eye.onpointerdown = (e) => {
@@ -173,7 +175,8 @@ function boot() {
   }
   function resize() {
     shadowQuality()
-    const low = mode === 1 || (mode === 0 && dpr < 0.84)
+    const low = !shooting && (mode === 1 || (mode === 0 && dpr < 0.84))
+    canvas.classList.toggle('lightPass', !vista && low)
     scene.userData.setDetail?.(low)
     const pixels = [1152000, 409600, 3600000][mode]
     const scale =
@@ -288,8 +291,13 @@ function boot() {
   function persist() {
     if (erasing || saveWarning) return
     if (vista)
-      Object.assign(state.trip, { x: visitor.x, z: visitor.z, yaw, pitch })
-    else Object.assign(state, { x: p.x, z: p.z, yaw })
+      Object.assign(state.trip, {
+        x: visitor.x,
+        z: visitor.z,
+        yaw: walkLens?.yaw ?? yaw,
+        pitch: walkLens?.pitch ?? pitch,
+      })
+    else Object.assign(state, { x: p.x, z: p.z, yaw: walkLens?.yaw ?? yaw })
     const value = JSON.stringify(state)
     if (previous === value) return
     try {
@@ -524,6 +532,7 @@ function boot() {
     keys.delete('mouseGuard')
     keys.delete('block')
     state.stroll = value
+    $('ui').classList.remove('quietWalk')
     tracking = pending = focus.target = null
     Object.assign(combat, fighter())
     monster = current()
@@ -567,6 +576,8 @@ function boot() {
       pitch = villagePitch
     }
     if (id) state.stroll = true
+    $('ui').classList.remove('quietWalk')
+    walkY = undefined
     state.trip.place = id
     tracking = pending = null
     $('ui').classList.toggle('away', !!vista)
@@ -579,6 +590,8 @@ function boot() {
     resize()
     update()
     if (!initial) persist()
+    // Scene creation and shader compilation are not walking frames.
+    last = performance.now()
   }
   function destinations() {
     if (dialog.open || shooting) return
@@ -600,10 +613,19 @@ function boot() {
     )
   }
   function photo(active) {
+    if (active) {
+      walkLens = { yaw, pitch, fov }
+      const walker = visitor && vista ? visitor : p
+      if (walker.grounded) walker.vx = walker.vz = 0
+    } else if (walkLens) {
+      ;({ yaw, pitch, fov } = walkLens)
+      walkLens = null
+    }
     release()
     if (locked()) document.exitPointerLock()
     guideYaw = null
     shooting = active
+    if (!vista) resize()
     inspect(false)
     portrait = false
     $('ui').hidden = shooting
@@ -626,8 +648,17 @@ function boot() {
       renderer.setDrawingBufferSize(innerWidth, innerHeight, scale)
       if (vista) drawView(0)
       else draw(0)
-      link.href = canvas.toDataURL('image/jpeg', 0.95)
-      link.click()
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) return toast('Không lưu được ảnh')
+          const url = URL.createObjectURL(blob)
+          link.href = url
+          link.click()
+          setTimeout(() => URL.revokeObjectURL(url), 30000)
+        },
+        'image/jpeg',
+        0.95,
+      )
       note(720, 0.09)
       $('shutter').animate([{ opacity: 0.25 }, { opacity: 1 }], {
         duration: 350,
@@ -1351,6 +1382,12 @@ function boot() {
       return
     }
     if (e.code === 'KeyO' && !e.repeat) return destinations()
+    // Avoid immediately closing the settings dialog opened by this Escape.
+    if (e.code === 'Escape' && !locked()) e.preventDefault()
+    if (e.code === 'KeyU' && !e.repeat && state.stroll) {
+      $('ui').classList.toggle('quietWalk')
+      return
+    }
     if (vista) {
       if (e.code === 'Space') e.preventDefault()
       if (!e.repeat) {
@@ -1473,8 +1510,9 @@ function boot() {
   function orbit(x, y) {
     if (focus.target && !shooting) return
     guideYaw = null
-    yaw -= x * 0.0024
-    pitch = clamp(pitch + y * 0.0024, -1.37, 1.42)
+    const speed = lookScale(fov)
+    yaw -= x * speed
+    pitch = clamp(pitch + y * speed, -1.37, 1.42)
   }
   canvas.oncontextmenu = (e) => e.preventDefault()
   canvas.onmousedown = (e) => {
@@ -1691,9 +1729,13 @@ function boot() {
     const pace = clamp(Math.hypot(p.vx, p.vz) * 0.32, 0, 1)
     const bend = job ? Math.sin((Math.PI * job) / span) : 0
     const motion = job ? clip : jumpAge < 0.72 ? 'jump' : null
+    walkY =
+      state.stroll && p.grounded && !reducedMotion.matches && !shooting
+        ? walkingHeight(walkY ?? p.y, p.y, dt)
+        : p.y
     cam.position.set(
       p.x,
-      p.y +
+      walkY +
         1.586 +
         (state.stroll || reducedMotion.matches
           ? 0
@@ -1772,73 +1814,86 @@ function boot() {
     cam.updateMatrixWorld()
     targetHud(monster, focus, cam, marker)
 
-    const [key, tip] = objective(),
-      spot =
-        key === 'hunt' && p.x < 8.6
-          ? {
-              x: 6.11,
-              z: -3.33,
-              aim: [p.x < 3.3 ? 3.5 : 8.8, -3.33],
-              label: 'Qua cầu',
-            }
-          : spots[key],
-      aim = spot.aim
-    marker
-      .set(
-        aim[0],
-        ground(...aim) +
-          (key === 'trade' || key === 'practice' ? 2.06 : 1.31) +
-          Math.sin(clock * 3) * 0.065,
-        aim[1],
-      )
-      .project(cam)
-    $('tag').hidden = !!fighting
-    const behind = marker.z > 1
-    $('tag').style.left =
-      clamp(
-        (behind ? (marker.x > 0 ? 0 : 1) : marker.x * 0.5 + 0.5) * innerWidth,
-        46,
-        innerWidth - 46,
-      ) + 'px'
-    $('tag').style.top =
-      clamp(
-        (behind ? 0.56 : 0.5 - marker.y * 0.5) * innerHeight,
-        119,
-        innerHeight - 80,
-      ) + 'px'
-    const meters = Math.round(dist(p, spot))
-    const label = meters > 2 ? spot.label + ' · ' + meters + ' m' : ''
-    if ($('label').textContent !== label) $('label').textContent = label
-    const close =
-      tracking && pending && dist(p, spot) <= 1.65 ? tracking : nearby()
-    $('action').hidden = !close || !!fighting || !!combat.practice
-    const hint = job
-      ? 'Đang thực hiện…'
-      : close === key
-        ? tip
-        : sites[close]?.label ||
-          {
-            garden: 'Chăm vườn',
-            wood: 'Nhặt gỗ',
-            practice: state.stroll ? 'Ghé sân tập' : 'Tập ra đòn · P tập đỡ',
-            quarry: 'Lấy đá',
-            plot: 'Xây nhà',
-            trade: 'Gặp An',
-            gear: 'Lấy bánh răng',
-            mill: 'Sửa guồng',
-            tower: 'Đọc bia',
-            shrine: 'Mở ấn',
-          }[close] ||
-          ''
-    if (lastHint !== hint) $('hint').textContent = lastHint = hint
+    if (!shooting) {
+      const [key, tip] = objective()
+      if (!state.stroll || tracking) {
+        const spot =
+            key === 'hunt' && p.x < 8.6
+              ? {
+                  x: 6.11,
+                  z: -3.33,
+                  aim: [p.x < 3.3 ? 3.5 : 8.8, -3.33],
+                  label: 'Qua cầu',
+                }
+              : spots[key],
+          aim = spot.aim
+        marker
+          .set(
+            aim[0],
+            ground(...aim) +
+              (key === 'trade' || key === 'practice' ? 2.06 : 1.31) +
+              Math.sin(clock * 3) * 0.065,
+            aim[1],
+          )
+          .project(cam)
+        $('tag').hidden = !!fighting
+        const behind = marker.z > 1
+        $('tag').style.left =
+          clamp(
+            (behind ? (marker.x > 0 ? 0 : 1) : marker.x * 0.5 + 0.5) *
+              innerWidth,
+            46,
+            innerWidth - 46,
+          ) + 'px'
+        $('tag').style.top =
+          clamp(
+            (behind ? 0.56 : 0.5 - marker.y * 0.5) * innerHeight,
+            119,
+            innerHeight - 80,
+          ) + 'px'
+        const meters = Math.round(dist(p, spot))
+        const label = meters > 2 ? spot.label + ' · ' + meters + ' m' : ''
+        if ($('label').textContent !== label) $('label').textContent = label
+      }
+      const close =
+        tracking && pending && dist(p, spots[key]) <= 1.65 ? tracking : nearby()
+      $('action').hidden = !close || !!fighting || !!combat.practice
+      const hint = job
+        ? 'Đang thực hiện…'
+        : close === key
+          ? tip
+          : sites[close]?.label ||
+            {
+              garden: 'Chăm vườn',
+              wood: 'Nhặt gỗ',
+              practice: state.stroll ? 'Ghé sân tập' : 'Tập ra đòn · P tập đỡ',
+              quarry: 'Lấy đá',
+              plot: 'Xây nhà',
+              trade: 'Gặp An',
+              gear: 'Lấy bánh răng',
+              mill: 'Sửa guồng',
+              tower: 'Đọc bia',
+              shrine: 'Mở ấn',
+            }[close] ||
+            ''
+      if (lastHint !== hint) $('hint').textContent = lastHint = hint
+    }
     // Reflections and shadow maps need geometry outside the camera.
     const frustum = scene.userData.cullStatic(
       mode === 2 || renderer.shadowMap.needsUpdate ? null : cam,
     )
     an.root.visible = an.shadow.visible =
       dist(p, npc) < 16 && (!frustum || frustum.intersectsSphere(npcBounds))
-    if (an.root.visible) an.pose(clock, dt, npc, npcTurn)
-    scene.userData.renderWater(clock, mode === 2 ? 2 : 1)
+    const full = shooting || mode === 2
+    scene.userData.windowDetail(cam, full)
+    if (an.root.visible) {
+      an.setDistant(
+        !full &&
+          dist(cam.position, npc) * Math.tan((cam.fov * Math.PI) / 360) > 2.75,
+      )
+      an.pose(clock, dt, npc, npcTurn)
+    }
+    scene.userData.renderWater(clock, mode === 2 ? 2 : 1, shooting)
     if (mode === 2 && clock - lastDepth > 0.12) {
       renderer.shadowMap.needsUpdate = true
       lastDepth = clock
@@ -1879,7 +1934,11 @@ function boot() {
   function drawView(dt) {
     const v = visitor
     hero.root.visible = hero.shadow.visible = portrait
-    cam.position.set(v.x, v.y + 1.59, v.z)
+    walkY =
+      reducedMotion.matches || shooting
+        ? v.y
+        : walkingHeight(walkY ?? v.y, v.y, dt)
+    cam.position.set(v.x, walkY + 1.59, v.z)
     cam.rotation.set(-pitch, yaw, 0, 'YXZ')
     if (portrait) {
       hero.pose(skyTime, dt, { ...v, vx: 0, vz: 0 }, yaw + Math.PI)
@@ -1941,7 +2000,7 @@ function boot() {
     elapsed += seconds
     if (elapsed >= (fps === 0 ? 1 : 2)) {
       fps = Math.round(frames / elapsed)
-      if (mode === 0 && frames > 1) {
+      if (!shooting && mode === 0 && frames > 1) {
         const old = dpr
         dpr = budget(mode, dpr, fps)
         if (old !== dpr) resize()

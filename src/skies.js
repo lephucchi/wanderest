@@ -249,29 +249,32 @@ export function landscapeView(id) {
   // Scalloped banks of mist between the peak and the mountain silhouettes.
   let bank
   if (id === 1) {
-    const banks = []
+    const unit = new T.IcosahedronGeometry(1, 1).attributes.position
+    const positions = new Float32Array(unit.count * 124 * 3)
+    const shades = new Float32Array(positions.length)
+    let at = 0
     for (let i = 0; i < 124; i++) {
       const a = i * 2.4,
         r = 20 + rand() * 23
-      const g = new T.IcosahedronGeometry(1, 1)
-      g.scale(3 + rand() * 4, 1 + rand() * 2.6, 3.7).translate(
-        Math.sin(a) * r,
-        -2.1 + rand() * 2.2,
-        Math.cos(a) * r,
-      )
-      const c = [],
-        pos = g.attributes.position
-      for (let j = 0; j < pos.count; j++) {
-        const level = T.MathUtils.smoothstep(pos.getY(j), -1.9, 2.4)
-        c.push(0.48 + 0.52 * level, 0.62 + 0.34 * level, 0.88 + 0.03 * level)
+      const width = 3 + rand() * 4,
+        height = 1 + rand() * 2.6
+      const x = Math.sin(a) * r,
+        y = -2.1 + rand() * 2.2,
+        z = Math.cos(a) * r
+      for (let j = 0; j < unit.count; j++) {
+        positions[at] = x + unit.getX(j) * width
+        positions[at + 1] = y + unit.getY(j) * height
+        positions[at + 2] = z + unit.getZ(j) * 3.7
+        const level = T.MathUtils.smoothstep(positions[at + 1], -1.9, 2.4)
+        shades[at++] = 0.48 + 0.52 * level
+        shades[at++] = 0.62 + 0.34 * level
+        shades[at++] = 0.88 + 0.03 * level
       }
-      g.setAttribute('color', new T.Float32BufferAttribute(c, 3))
-      banks.push(g)
     }
-    bank = new T.Mesh(
-      mergeGeometries(banks),
-      new T.MeshBasicMaterial({ vertexColors: true }),
-    )
+    const banks = new T.BufferGeometry()
+    banks.setAttribute('position', new T.BufferAttribute(positions, 3))
+    banks.setAttribute('color', new T.BufferAttribute(shades, 3))
+    bank = new T.Mesh(banks, new T.MeshBasicMaterial({ vertexColors: true }))
     scene.add(bank)
   }
   scene.add(sea)
@@ -476,13 +479,15 @@ export function landscapeView(id) {
       }
     },
     dispose() {
-      const materials = new Set()
+      const materials = new Set(),
+        geometries = new Set()
       scene.traverse((o) => {
         if (o.isMesh || o.isPoints) {
-          o.geometry.dispose()
+          geometries.add(o.geometry)
           materials.add(o.material)
         }
       })
+      for (const g of geometries) g.dispose()
       for (const m of materials) m.dispose()
     },
   }

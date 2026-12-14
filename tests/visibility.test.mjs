@@ -53,3 +53,40 @@ test('switching detail levels restores the right draw range', () => {
   update(camera)
   assert.equal(geometry.drawRange.count, 3000)
 })
+
+test('a dormant detail level follows the camera when reactivated', () => {
+  const { geometry, camera, update } = setup()
+  const original = geometry.index
+  update(camera)
+  geometry.setIndex([0, 1, 2])
+  camera.rotation.y = Math.PI
+  camera.updateMatrixWorld()
+  update(camera)
+  geometry.setIndex(original)
+  update(camera)
+  assert.equal(geometry.drawRange.count, 1500)
+  assert.equal(original.getX(0), 3)
+  update(null)
+  assert.equal(geometry.drawRange.count, 4500)
+  update(camera)
+  assert.equal(geometry.drawRange.count, 1500)
+})
+
+test('partial uploads match a full rebuild across turns and skipped draws', () => {
+  const { geometry, camera, update } = setup()
+  const gpu = geometry.index.array.slice()
+  for (let i = 0; i < 48; i++) {
+    camera.rotation.y = (i * Math.PI) / 12
+    camera.updateMatrixWorld()
+    update(i === 23 ? null : camera)
+    if (i % 3 === 0) continue
+    const { index, drawRange } = geometry
+    for (const { start, count } of index.updateRanges)
+      gpu.set(index.array.subarray(start, start + count), start)
+    index.clearUpdateRanges()
+    assert.deepEqual(
+      gpu.subarray(0, drawRange.count),
+      index.array.subarray(0, drawRange.count),
+    )
+  }
+})

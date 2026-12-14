@@ -12,12 +12,14 @@ function partition(position, index) {
     a.fromBufferAttribute(position, source[i])
     b.fromBufferAttribute(position, source[i + 1])
     c.fromBufferAttribute(position, source[i + 2])
-    const x = Math.floor((a.x + b.x + c.x) / 18)
-    const z = Math.floor((a.z + b.z + c.z) / 18)
-    const key = x * 65536 + z
+    // 3 m cells in world space. Split treetops from the ground as well.
+    const x = Math.floor((a.x + b.x + c.x) / 9)
+    const z = Math.floor((a.z + b.z + c.z) / 9)
+    const y = Math.floor((a.y + b.y + c.y) / 12)
+    const key = (x * 1024 + z) * 1024 + y
     let cell = cells.get(key)
     if (!cell) {
-      cell = { bounds: new T.Box3(), indices: [], visible: true }
+      cell = { bounds: new T.Box3(), indices: [], visible: true, offset: -1 }
       cells.set(key, cell)
     }
     // A triangle can extend well beyond its centroid's cell.
@@ -36,15 +38,21 @@ function partition(position, index) {
 export function staticVisibility(geometries) {
   const cache = new WeakMap()
   const frustum = new T.Frustum(),
-    matrix = new T.Matrix4()
+    matrix = new T.Matrix4(),
+    previous = new T.Matrix4()
+  let lastCamera = false,
+    revision = 0
   return (camera) => {
     if (camera)
-      frustum.setFromProjectionMatrix(
-        matrix.multiplyMatrices(
-          camera.projectionMatrix,
-          camera.matrixWorldInverse,
-        ),
+      matrix.multiplyMatrices(
+        camera.projectionMatrix,
+        camera.matrixWorldInverse,
       )
+    const moved =
+      !!camera !== lastCamera || (!!camera && !matrix.equals(previous))
+    lastCamera = !!camera
+    if (moved) revision++
+    if (camera && moved) frustum.setFromProjectionMatrix(previous.copy(matrix))
     for (const geometry of geometries) {
       // Each detail level has its own index buffer and draw range.
       const { index } = geometry
@@ -55,6 +63,12 @@ export function staticVisibility(geometries) {
         batch = partition(geometry.attributes.position, index)
         cache.set(index, batch)
       }
+      // A different LOD may have been active during the last camera move.
+      if (batch.revision === revision) {
+        geometry.setDrawRange(0, batch.count)
+        continue
+      }
+      batch.revision = revision
       let changed = false
       for (const cell of batch.groups) {
         const visible = !camera || frustum.intersectsBox(cell.bounds)
@@ -63,14 +77,30 @@ export function staticVisibility(geometries) {
       }
       if (changed) {
         batch.count = 0
+        let start = Infinity,
+          end = 0
         for (const cell of batch.groups) {
-          if (!cell.visible) continue
-          index.array.set(cell.indices, batch.count)
+          if (!cell.visible) {
+            cell.offset = -1
+            continue
+          }
+          if (cell.offset !== batch.count) {
+            cell.offset = batch.count
+            index.array.set(cell.indices, batch.count)
+            start = Math.min(start, batch.count)
+            end = batch.count + cell.indices.length
+          }
           batch.count += cell.indices.length
         }
-        index.clearUpdateRanges()
-        if (batch.count) {
-          index.addUpdateRange(0, batch.count)
+        if (end > start) {
+          // A mesh may be culled by its parent for many frames. Coalesce any
+          // still-pending upload instead of discarding it on a second change.
+          for (const range of index.updateRanges) {
+            start = Math.min(start, range.start)
+            end = Math.max(end, range.start + range.count)
+          }
+          index.clearUpdateRanges()
+          index.addUpdateRange(start, end - start)
           index.needsUpdate = true
         }
       }

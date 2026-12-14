@@ -8,13 +8,17 @@ Tải `index.html` bằng nút **Download raw file** trên GitHub rồi mở b�
 
 [Bàn giao tối ưu hiệu năng và prompt cho Codex](docs/performance-handoff.md)
 
+[Số đo và ảnh so sánh tại Thung lũng Hổ Phách](docs/valley-frame-pacing.md)
+
 ## Tìm góc nhìn
 
 - **O** hoặc nút tên địa điểm mở danh sách cảnh. **M** cũng mở danh sách ở ba vùng trời. Trong làng, M mở bản đồ địa phương.
 - Dùng **WASD** hoặc cần cảm ứng để đi bộ. Kéo để nhìn quanh, nhấn **R** để đưa góc nhìn về mặc định.
+- Nhấn **U** khi dạo chơi để ẩn toàn bộ giao diện và đi tiếp. Nhấn **U** lần nữa để hiện lại. Trên màn hình cảm ứng, mở máy ảnh rồi chạm vào cảnh để ẩn các nút.
 - **K** hoặc **Chụp ảnh** dừng bước tại chỗ. Kéo để xoay, dùng thanh thu phóng hoặc con lăn, chọn **Thêm người** nếu thích. Chạm vào cảnh hoặc nhấn **U** để ẩn và hiện nút điều khiển.
 - Bật **Lưới ⅓** để căn đường chân trời. Khi có nhân vật, chạm **Người ở giữa** để đổi vị trí sang trái, phải rồi về giữa. Lưới chỉ hiện khi căn ảnh.
 - **Space** hoặc **Lưu ảnh** tải JPEG không có giao diện. Tên tệp ghi địa điểm. **K** hoặc **Esc** để đi tiếp.
+- Khi zoom gần, cùng một khoảng kéo sẽ xoay máy ít hơn. Thoát máy ảnh khôi phục hướng nhìn và tiêu cự lúc đang đi. Máy ảnh trong làng dùng lưới chi tiết kể cả khi bạn chọn Tiết kiệm. JPEG giữ tỉ lệ khung hình với tối đa 2,56 triệu điểm ảnh và hệ số phóng tối đa 2×.
 - **L** mở cảnh nghỉ bên hồ có sẵn ở hai thời điểm, với góc máy riêng và nút **Lưu bưu thiếp**.
 
 ![Mũi Đèn Đỏ lúc chiều xuống](docs/coast.jpg)
@@ -149,6 +153,8 @@ Chạy `npm ci` để cài công cụ theo tệp khóa, `npm test` để kiểm 
 Va chạm dùng hình tròn và hình chữ nhật xoay trên mặt đất, kết hợp độ cao, gia tốc, trọng lực và phản lực. Địa hình và cầu có hàm độ cao. Guồng quay dùng mô men từ dòng chảy và lực cản phụ thuộc tốc độ. Mặt nước là hiệu ứng hình ảnh. Đây là mô phỏng đơn giản cho game, chưa có mô phỏng chất lỏng hay va chạm chi tiết từng tam giác.
 
 ## Nguồn và tối ưu
+
+Trong làng, khi dùng mức chi tiết thấp, game tính ánh sáng ở đỉnh của các cụm lá, dùng màu bề mặt cho đất và bỏ bộ lọc tương phản toàn màn hình. Cây vẫn chuyển động và đổ bóng. Ở xa, An và hoa cửa sổ dùng lưới đơn giản hơn. Để dựng lại chỉ mục cho An sau khi thay đổi `assets/rig.bin`, chạy `node npc-lod.mjs` trước khi build. Tệp `assets/an-lod.bin` dùng chung đỉnh, xương và trọng số với nhân vật gốc.
 
 - [Boulder 01](https://polyhaven.com/a/boulder_01) của Rico Cilliers, CC0, thuộc bộ [A Verdant Trail](https://blog.polyhaven.com/verdant-trail/) của Poly Haven. Dùng lại dữ liệu quét có sẵn cho đá ven suối. Các công trình được dựng bằng mã.
 - `scan.mjs` xử lý ngoại tuyến mô hình glTF 1K với meshoptimizer, giảm từ 66.122 tam giác còn 720 hoặc 140 tùy vị trí đặt đá. Ảnh màu nén WebP 512 × 512. Hai mức chi tiết được chọn khi dựng cảnh. Để xử lý lại, tải bản glTF 1K ở trang nguồn và đặt glTF, bộ đệm nhị phân cùng ảnh diffuse lần lượt là b.gltf, b.bin và boulder.jpg trong một thư mục, rồi chạy `node scan.mjs <thư-mục>` và `npm run build`. Bản dựng bình thường dùng các tệp đã xử lý trong assets/.

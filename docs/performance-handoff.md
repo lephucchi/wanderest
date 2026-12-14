@@ -1,5 +1,7 @@
 # Wanderest · Bàn giao tối ưu trải nghiệm đi cảnh
 
+**Tiếp nối PR #4** — Đọc [kết quả đo mới ở Thung lũng Hổ Phách](valley-frame-pacing.md) trước khi chọn việc tiếp theo. Các số đo và prompt bên dưới ghi lại mốc cũ. Khi tiếp tục, kiểm tra cả nhánh `feature/valley-frame-pacing` và trạng thái PR của nó trước khi chọn nhánh gốc.
+
 Mốc mã nguồn là [88d1b68](https://github.com/lephucchi/wanderest/commit/88d1b684b152596a9118747ae7c12a366a45e5ee) trong [PR #4](https://github.com/lephucchi/wanderest/pull/4). Kiểm tra trạng thái PR trước khi chọn nhánh. [Prompt dùng cho phiên Codex mới](#prompt).
 
 ## Mục tiêu của người chơi

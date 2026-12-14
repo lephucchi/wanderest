@@ -114,6 +114,47 @@ function foliage(kind) {
 const leaves = foliage('leaf'),
   fir = foliage('fir'),
   grass = foliage('grass')
+
+// Low-cost cards keep their alpha cutout, fog, wind and cast shadows.
+// Evaluate the fixed valley sun and sky once per vertex instead of
+// sampling the shadow map for every overlapping leaf fragment.
+function sunlitCards(source) {
+  const mat = new T.MeshBasicMaterial({
+    map: source.map,
+    vertexColors: true,
+    side: T.DoubleSide,
+    alphaTest: source.alphaTest,
+  })
+  mat.userData.card = true
+  mat.onBeforeCompile = (shader) => {
+    source.onBeforeCompile(shader)
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <color_vertex>',
+      `#include <color_vertex>
+      vec3 leafNormal = normalize(vec3(normal.x*.42,1.,normal.z*.42));
+      float diffuseSun = max(0.,dot(leafNormal,normalize(vec3(10.,10.6,-7.))));
+      vColor.rgb *= vec3(.218,.312,.398) + vec3(1.19,.88,.57)*diffuseSun;`,
+    )
+  }
+  return mat
+}
+
+export function cardLevels(groups) {
+  const light = new Map([
+    [leaves, sunlitCards(leaves)],
+    [fir, sunlitCards(fir)],
+  ])
+  const cards = []
+  for (const group of groups)
+    for (const mesh of group.children) {
+      if (!light.has(mesh.material)) continue
+      cards.push([mesh, mesh.material, light.get(mesh.material)])
+      mesh.renderOrder = 2
+    }
+  return (low) => {
+    for (const [mesh, full, fast] of cards) mesh.material = low ? fast : full
+  }
+}
 export function grove(scene, back, plants, trail) {
   for (let i = 0; i < 310; i++) {
     const x = r() * 56 - 28,

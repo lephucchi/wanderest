@@ -1,4 +1,5 @@
 import data from '../assets/rig.bin'
+import anLOD from '../assets/an-lod.bin'
 import rig from '../assets/rig.json'
 import actions from '../assets/actions.json'
 import gait from '../assets/gait.json'
@@ -425,6 +426,19 @@ export function person(scene, npc = false, style = {}) {
   geom.setAttribute('skinIndex', new T.Uint16BufferAttribute(ids, 4))
   geom.setIndex(tri)
   geom.computeVertexNormals()
+  const original = geom.index
+  let distant
+  if (npc) {
+    const body = new Uint16Array(
+      anLOD.buffer,
+      anLOD.byteOffset,
+      anLOD.byteLength / 2,
+    )
+    const index = new Uint16Array(body.length + tri.length - count)
+    index.set(body)
+    index.set(original.array.subarray(count), body.length)
+    distant = new T.BufferAttribute(index, 1)
+  }
   const bodyMesh = new T.SkinnedMesh(
     geom,
     new T.MeshStandardMaterial({
@@ -649,6 +663,9 @@ export function person(scene, npc = false, style = {}) {
   return {
     root,
     shadow,
+    setDistant(active) {
+      if (distant) geom.setIndex(active ? distant : original)
+    },
     dispose() {
       scene.remove(root, shadow)
       skeleton.dispose()

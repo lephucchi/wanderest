@@ -70,3 +70,12 @@ test('Two complete rigs with valid indices, weights and bone hierarchy', () => {
   }
   assert.equal(bytes.length, offset)
 })
+
+test('distant An uses complete triangles referencing the existing female rig', () => {
+  const { models } = JSON.parse(readFileSync('assets/rig.json'))
+  const lod = readFileSync('assets/an-lod.bin')
+  assert.ok(lod.length > 0 && lod.length < models[1].count * 2)
+  assert.equal(lod.length % 6, 0)
+  for (let offset = 0; offset < lod.length; offset += 2)
+    assert.ok(lod.readUInt16LE(offset) < models[1].n)
+})

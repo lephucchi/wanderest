@@ -3,7 +3,7 @@ import { sparseIndex, groundIndex } from './scenery.js'
 import { valley } from './valley.js'
 import { stonework, oldWall, roofTiles } from './surfaces.js'
 import { river } from './river.js'
-import { grove } from './grove.js'
+import { grove, cardLevels } from './grove.js'
 import { wood, chalk, landMaterial, mud, skylight } from './surfaces.js'
 import * as T from 'three'
 import {
@@ -126,8 +126,11 @@ export function world(scene, renderer) {
       i % 5 === 0 && Math.abs(z) < 10,
     )
   }
+  const windows = []
   function house(x, z, yaw, s = 1) {
     const b = new Batch(scene, x, ground(x, z) - 0.16, z)
+    const petals = new Batch(b.root),
+      clusters = new Batch(b.root)
     b.root.rotation.y = yaw
     b.root.scale.setScalar(s)
     if (z > -12) wall(x, z, 5.18 * s, 4.12 * s, 5.6 * s, yaw)
@@ -195,9 +198,11 @@ export function world(scene, renderer) {
           x = u + range(-0.55, 0.55),
           y = range(1.51, 1.7)
         b.beam(0x41502a, [x, 1.42, 2.28], [x, y, 2.27], 0.008)
+        clusters.ball(hue, x, y, 2.28, 0.044, 0.044, 0.026)
+        clusters.ball(0x547132, x, 1.47, 2.29, 0.065, 0.106, 0.072)
         for (let j = 0; j < 5; j++) {
           const a = (tau * j) / 5
-          b.ball(
+          petals.ball(
             hue,
             x + 0.023 * Math.sin(a),
             y + 0.023 * Math.cos(a),
@@ -206,7 +211,7 @@ export function world(scene, renderer) {
             0.024,
             0.022,
           )
-          b.ball(
+          petals.ball(
             j % 2 ? 0x46592b : 0x677131,
             x + Math.cos(a) * 0.062,
             1.47 + 0.033 * Math.sin(i * j),
@@ -272,6 +277,7 @@ export function world(scene, renderer) {
     b.box(oak, 0, 5.92, 0, 0.24, 0.24, 5.42)
     b.box(stone, -1.58, 5.11, -0.58, 0.68, 2.85, 0.63, 0, 0, 0, oldWall)
     b.box(dark, -1.58, 6.56, -0.58, 0.85, 0.21, 0.82)
+    windows.push({ x, z, fine: petals.finish(), coarse: clusters.finish() })
     b.finish()
   }
   house(-5.9, -3.35, 0.44)
@@ -625,14 +631,37 @@ export function world(scene, renderer) {
   const stones = gravel.finish(false)
   const backdrop = back.finish(false)
   const grass = plants.finish(false)
-  scene.userData.cullStatic = staticVisibility([
+  const staticBatches = (scene.userData.staticBatches = [
     terrain,
-    ...[buildings, props, backdrop, grass].flatMap((group) =>
+    scene.userData.waterGeometry,
+    ...[buildings, props, backdrop, grass, stones].flatMap((group) =>
       group.children.map((mesh) => mesh.geometry),
     ),
   ])
+  scene.userData.cullStatic = staticVisibility(staticBatches)
+  scene.userData.windowDetail = (camera, full) => {
+    for (const { x, z, fine, coarse } of windows) {
+      const radius =
+        ((fine.visible ? 6 : 5) * camera.zoom) /
+        Math.tan((camera.fov * Math.PI) / 360)
+      fine.visible =
+        full ||
+        (camera.position.x - x) ** 2 + (camera.position.z - z) ** 2 <
+          radius * radius
+      coarse.visible = !fine.visible
+    }
+  }
   // Swap index buffers only on a quality change. Keep all vertices and UVs.
   const levels = []
+  const detailedSoil = land.material
+  const walkingSoil = landMaterial()
+  walkingSoil.normalMap = null
+  levels.push((low) => {
+    land.material = low ? walkingSoil : detailedSoil
+  })
+  levels.push(
+    cardLevels([backdrop, ...scene.userData.crowns.map((tree) => tree.obj)]),
+  )
   const fine = terrain.index
   const coarse = new T.Uint16BufferAttribute(groundIndex(124, 128), 1)
   levels.push((low) => terrain.setIndex(low ? coarse : fine))

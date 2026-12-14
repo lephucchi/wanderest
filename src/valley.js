@@ -27,6 +27,8 @@ export function valley(scene, back) {
  }`,
     }),
   )
+  // Let opaque surfaces reject covered sky pixels before the panorama lookup.
+  sky.renderOrder = 10
   scene.add(sky)
   const b = back,
     stone = 0xb4ac95,
@@ -49,11 +51,14 @@ export function valley(scene, back) {
         Z = z + Math.cos(a) * r * 0.946
       if (!point)
         b.box(stone, X, top + 0.28, Z, r * 0.28, 0.59, 0.41, 0, a, 0, oldWall)
+      // Even the northern edge of the walkable map is 23 m south of
+      // these towers. Rear slits always face into the opaque tower.
+      if (Math.cos(a) < -0.86) continue
       for (let w = 0; w < 2; w++) {
         const yy = top - 1.59 - w * 3.24
         if (yy < y + 0.4) continue
         b.box(ink, X, yy, Z, r * 0.115, 1.27, 0.148, 0, a)
-        b.ball(ink, X, yy + 0.63, Z, r * 0.057, 0.19, 0.071, 1, 0, a)
+        b.ball(ink, X, yy + 0.63, Z, r * 0.057, 0.19, 0.071, 0, 0, a)
       }
     }
     if (point) {
