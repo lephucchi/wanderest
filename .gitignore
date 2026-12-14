@@ -1,0 +1,22 @@
+node_modules/
+dist/
+.vercel/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
+
+# Local design notes and previous prototypes
+/KE_HOACH_GAME.md
+/hoi-mo-nuoc.html
+/assets/people.bin
+/assets/metalN.webp
+/an.png
+/bao-ve-vuon.png
+/inspect.png
+/mua-bi-vang.png
+/thu-hoach.png
+/vuon-bi.png
+/nguoi-choi.png
