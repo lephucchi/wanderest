@@ -14,6 +14,22 @@ export function budget(mode, scale, fps) {
   return scale
 }
 
+// Match the angular travel of a pixel at the centre of a zoomed lens.
+export function lookScale(fov) {
+  return (
+    0.0024 *
+    Math.min(
+      1,
+      Math.tan((fov * Math.PI) / 360) / Math.tan((71 * Math.PI) / 360),
+    )
+  )
+}
+
+export function walkingHeight(previous, y, dt) {
+  if (!dt || Math.abs(y - previous) > 0.35) return y
+  return previous + (y - previous) * -Math.expm1(-dt * 14)
+}
+
 export function locationName({ x, z }) {
   if (x > 9) return z > 6 ? 'Đền Bình Minh' : 'Bờ đông'
   if (x > 3 && Math.abs(z + 3.33) < 1.3) return 'Cầu gỗ'

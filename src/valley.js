@@ -6,27 +6,32 @@ import { stonework, oldWall, roofTiles, skyTexture } from './surfaces.js'
 // of it are ordinary meshes and have parallax when crossing the valley.
 export function valley(scene, back) {
   const sky = new T.Mesh(
-    new T.SphereGeometry(98, 48, 28),
+    new T.SphereGeometry(98, 28, 16),
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { skyMap: { value: skyTexture } },
+      uniforms: { drift: { value: 0 }, skyMap: { value: skyTexture } },
       vertexShader:
         'varying vec3 viewDir;void main(){viewDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `uniform sampler2D skyMap;varying vec3 viewDir;
+      fragmentShader: `uniform float drift;uniform sampler2D skyMap;varying vec3 viewDir;
  void main(){
  vec3 n=normalize(viewDir);
  float u=fract(.494+atan(n.x,-n.z)*.159155);
  float v=.524+asin(clamp(n.y,-1.,1.))*.266;
- vec3 c=texture2D(skyMap,vec2(u,v)).rgb;
+ vec3 c=texture2D(skyMap,vec2(fract(u+drift),v)).rgb;
  float sun=pow(max(0.,dot(normalize(vec3(.73,.53,-1.)),n)),8.);
  c=mix(c,vec3(.78,.78,.71),.18+.21*(1.-smoothstep(0.,.41,n.y)));
- c+=vec3(.41,.284,.14)*sun;
+ float halo=max(0.,dot(normalize(vec3(.73,.53,-1.)),n));
+ c=mix(c,vec3(.17,.43,.68),.28*smoothstep(.14,.75,n.y));
+ c+=vec3(.48,.284,.14)*sun+vec3(1.,.72,.36)*pow(halo,140.);
+ c=mix(c,vec3(2.2,1.9,1.35),smoothstep(.99915,.9995,halo));
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`,
     }),
   )
+  // Let opaque surfaces reject covered sky pixels before the panorama lookup.
+  sky.renderOrder = 10
   scene.add(sky)
   const b = back,
     stone = 0xb4ac95,
@@ -49,11 +54,14 @@ export function valley(scene, back) {
         Z = z + Math.cos(a) * r * 0.946
       if (!point)
         b.box(stone, X, top + 0.28, Z, r * 0.28, 0.59, 0.41, 0, a, 0, oldWall)
+      // Even the northern edge of the walkable map is 23 m south of
+      // these towers. Rear slits always face into the opaque tower.
+      if (Math.cos(a) < -0.86) continue
       for (let w = 0; w < 2; w++) {
         const yy = top - 1.59 - w * 3.24
         if (yy < y + 0.4) continue
         b.box(ink, X, yy, Z, r * 0.115, 1.27, 0.148, 0, a)
-        b.ball(ink, X, yy + 0.63, Z, r * 0.057, 0.19, 0.071, 1, 0, a)
+        b.ball(ink, X, yy + 0.63, Z, r * 0.057, 0.19, 0.071, 0, 0, a)
       }
     }
     if (point) {
@@ -143,6 +151,7 @@ export function valley(scene, back) {
     birds.push(wing.finish(false))
   }
   return (cam, time) => {
+    sky.material.uniforms.drift.value = 0.012 * Math.sin(time * 0.026)
     sky.position.copy(cam.position)
     birds.forEach((o, k) => {
       const a = time * 0.092 + k * 0.13

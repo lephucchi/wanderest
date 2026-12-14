@@ -93,7 +93,8 @@ export function region(scene, state) {
       continue
     land.stone(x, ground(x, z), z, 0.3 + 0.18 * Math.sin(j), j, false)
   }
-  land.finish(false)
+  for (const m of land.finish(false).children)
+    scene.userData.staticBatches.push(m.geometry)
   // Reserve one level building plot, facing the garden.
   const y = ground(-9, 13)
   wall(-9, 13, 4.2, 3.84, 4.9)

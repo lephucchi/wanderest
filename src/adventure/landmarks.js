@@ -157,6 +157,8 @@ export function landmarks(scene, e) {
   const terrain = b.finish(false),
     close = detail.finish(false),
     far = distant.finish(false)
+  for (const m of terrain.children)
+    scene.userData.staticBatches.push(m.geometry)
   function chest({ x, z }) {
     const c = new Batch(scene, x, ground(x, z), z)
     c.box(0x86401d, 0, 0.3, 0, 1, 0.59, 0.68)
