@@ -10,6 +10,8 @@ Tải `index.html` bằng nút **Download raw file** trên GitHub rồi mở b�
 
 [Số đo và ảnh so sánh tại Thung lũng Hổ Phách](docs/valley-frame-pacing.md)
 
+[Chơi Wanderest trên web](https://wanderest.vercel.app/) · [Ghi chú bản Đảo Chuông](docs/mirrorlake-tempest.md)
+
 ## Mirrorlake · Chèo giữa trời chiều
 
 ![Ngắm chiều trên Mirrorlake](docs/mirrorlake-boat.jpg)
